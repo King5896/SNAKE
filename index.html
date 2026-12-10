@@ -3,16 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NEON VIPER 3D — Three.js Snake</title>
+  <title>NEON VIPER 3D — Holiday Edition</title>
+
   <!-- Three.js r128 from cdnjs (works reliably over both http:// and file://) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Firebase Compat SDKs (App + Firestore) for global real-time leaderboard -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <style>
     /* =========================================================================
-       GLOBAL & THEME VARIABLES (Customize neon colors & glass UI easily here)
+       GLOBAL & THEME VARIABLES
        ========================================================================= */
     :root {
       --bg-dark: #050811;
-      --glass-bg: rgba(11, 18, 34, 0.62);
+      --glass-bg: rgba(11, 18, 34, 0.7);
       --glass-border: rgba(255, 255, 255, 0.14);
       --glass-highlight: rgba(255, 255, 255, 0.06);
       --neon-cyan: #00f5d4;
@@ -20,6 +26,9 @@
       --neon-pink: #ff2a85;
       --neon-amber: #ffbe0b;
       --neon-purple: #9b5de5;
+      --neon-green: #22c55e;
+      --neon-red: #ff3b5c;
+      --gold: #ffd700;
       --text-primary: #f8fafc;
       --text-muted: #94a3b8;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -31,6 +40,11 @@
       padding: 0;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     html, body {
@@ -71,32 +85,37 @@
 
     #hud {
       position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
+      top: 12px;
+      left: 12px;
+      right: 12px;
       z-index: 10;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 12px;
+      gap: 10px;
       pointer-events: none;
     }
 
     .hud-stats {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
       pointer-events: auto;
     }
 
     .stat-card {
-      padding: 8px 14px;
-      border-radius: 14px;
-      min-width: 78px;
+      padding: 7px 12px;
+      border-radius: 13px;
+      min-width: 70px;
       display: flex;
       flex-direction: column;
       gap: 2px;
       transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .stat-card.player-card {
+      border-color: rgba(0, 245, 212, 0.32);
+      max-width: 150px;
     }
 
     .stat-card.pop {
@@ -105,7 +124,7 @@
     }
 
     .stat-label {
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 700;
       letter-spacing: 0.09em;
       text-transform: uppercase;
@@ -113,11 +132,20 @@
     }
 
     .stat-value {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       color: var(--text-primary);
       text-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-value.player-name-val {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--neon-cyan);
     }
 
     .stat-value.accent-cyan { color: var(--neon-cyan); }
@@ -129,13 +157,13 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 7px;
       pointer-events: auto;
     }
 
     .icon-btn {
-      height: 40px;
-      padding: 0 12px;
+      height: 38px;
+      padding: 0 11px;
       border-radius: 12px;
       border: 1px solid var(--glass-border);
       background: var(--glass-bg);
@@ -168,9 +196,15 @@
       color: var(--neon-cyan);
     }
 
+    .icon-btn.xmas-on {
+      border-color: rgba(34, 197, 94, 0.6);
+      color: #86efac;
+      background: rgba(20, 83, 45, 0.38);
+    }
+
     .icon-btn svg {
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
       fill: currentColor;
       flex-shrink: 0;
     }
@@ -180,7 +214,7 @@
        ========================================================================= */
     #bonus-banner {
       position: fixed;
-      top: 84px;
+      top: 78px;
       left: 50%;
       transform: translateX(-50%) translateY(-14px);
       z-index: 10;
@@ -240,7 +274,7 @@
 
     #toast-message {
       position: fixed;
-      top: 32%;
+      top: 30%;
       left: 50%;
       transform: translate(-50%, -50%) scale(0.85);
       z-index: 15;
@@ -265,8 +299,8 @@
     /* Subtle control hint pill at bottom-left on desktop */
     #controls-hint {
       position: fixed;
-      bottom: 16px;
-      left: 16px;
+      bottom: 14px;
+      left: 14px;
       z-index: 10;
       padding: 8px 14px;
       border-radius: 12px;
@@ -274,7 +308,7 @@
       color: var(--text-muted);
       pointer-events: none;
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
     }
 
@@ -283,7 +317,7 @@
     }
 
     /* =========================================================================
-       OVERLAY SCREENS (START / PAUSE / GAME OVER)
+       OVERLAY SCREENS (LOGIN / START / PAUSE / GAME OVER)
        ========================================================================= */
     .overlay {
       position: fixed;
@@ -292,12 +326,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
-      background: rgba(5, 8, 17, 0.45);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      padding: 14px;
+      background: rgba(5, 8, 17, 0.52);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
       opacity: 1;
-      transition: opacity 0.28s ease;
+      transition: opacity 0.25s ease;
     }
 
     .overlay.hidden {
@@ -307,12 +341,22 @@
 
     .modal-card {
       width: 100%;
-      max-width: 440px;
-      border-radius: 24px;
-      padding: 30px 28px;
+      max-width: 470px;
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      border-radius: 22px;
+      padding: 22px 22px 18px;
       text-align: center;
       transform: translateY(0) scale(1);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-card::-webkit-scrollbar {
+      width: 5px;
+    }
+    .modal-card::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
     }
 
     .overlay.hidden .modal-card {
@@ -321,16 +365,16 @@
 
     .badge-pill {
       display: inline-block;
-      padding: 5px 12px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       background: rgba(0, 245, 212, 0.14);
       border: 1px solid rgba(0, 245, 212, 0.35);
       color: var(--neon-cyan);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
 
     .badge-pill.danger {
@@ -339,59 +383,279 @@
       color: var(--neon-pink);
     }
 
+    .xmas-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #fff;
+      background: linear-gradient(90deg, rgba(255, 42, 95, 0.35), rgba(34, 197, 94, 0.35), rgba(255, 190, 11, 0.3));
+      border: 1px solid rgba(255, 190, 11, 0.5);
+      box-shadow: 0 0 18px rgba(255, 42, 95, 0.25);
+    }
+
+    .xmas-banner.hidden {
+      display: none;
+    }
+
     .modal-title {
-      font-size: clamp(28px, 5vw, 38px);
+      font-size: clamp(24px, 4.8vw, 34px);
       font-weight: 900;
       letter-spacing: -0.02em;
       line-height: 1.1;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       background: linear-gradient(135deg, #ffffff 0%, var(--neon-cyan) 60%, var(--neon-blue) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .modal-subtitle {
-      font-size: 14px;
-      line-height: 1.55;
+      font-size: 13px;
+      line-height: 1.5;
       color: var(--text-muted);
-      margin-bottom: 22px;
+      margin-bottom: 14px;
     }
 
+    /* Login Form */
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 14px 0 6px;
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(0, 245, 212, 0.35);
+      background: rgba(5, 8, 17, 0.72);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .name-input:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 0 3px rgba(0, 245, 212, 0.18);
+    }
+
+    .name-input.error {
+      border-color: var(--neon-pink);
+      box-shadow: 0 0 0 3px rgba(255, 42, 133, 0.2);
+    }
+
+    .input-error {
+      min-height: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #ff6b9d;
+    }
+
+    /* Player Greeting Pill */
+    .player-greeting {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .player-greeting b {
+      color: var(--neon-cyan);
+    }
+
+    /* Feature Mini Grid */
     .feature-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 24px;
+      gap: 8px;
+      margin-bottom: 14px;
       text-align: left;
     }
 
     .feature-item {
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 8px 10px;
+      border-radius: 11px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
-      line-height: 1.4;
+      line-height: 1.35;
     }
 
     .feature-item strong {
       display: block;
       color: var(--text-primary);
-      font-size: 12px;
-      margin-bottom: 2px;
+      font-size: 11.5px;
+      margin-bottom: 1px;
     }
 
+    /* =========================================================================
+       ONLINE LEADERBOARD CARD
+       ========================================================================= */
+    .leaderboard-box {
+      margin: 12px 0 14px;
+      border-radius: 15px;
+      padding: 11px 12px;
+      background: rgba(5, 9, 20, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: left;
+    }
+
+    .lb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .lb-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-badge.online {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #4ade80;
+    }
+
+    .status-badge.local {
+      background: rgba(255, 190, 11, 0.15);
+      border: 1px solid rgba(255, 190, 11, 0.42);
+      color: var(--neon-amber);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .lb-list {
+      list-style: none;
+      max-height: 168px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-right: 2px;
+    }
+
+    .lb-list::-webkit-scrollbar {
+      width: 4px;
+    }
+    .lb-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+    }
+
+    .lb-row {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .lb-row.rank-1 {
+      background: linear-gradient(90deg, rgba(255, 215, 0, 0.18), rgba(255, 190, 11, 0.08));
+      border: 1px solid rgba(255, 215, 0, 0.48);
+      color: var(--gold);
+      box-shadow: 0 0 14px rgba(255, 215, 0, 0.14);
+    }
+
+    .lb-row.is-me {
+      border-left: 3px solid var(--neon-cyan);
+    }
+
+    .lb-rank {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .lb-row.rank-1 .lb-rank {
+      color: var(--gold);
+    }
+
+    .lb-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+
+    .lb-row.rank-1 .lb-name {
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    .lb-score {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--neon-cyan);
+    }
+
+    .lb-row.rank-1 .lb-score {
+      color: var(--gold);
+    }
+
+    .lb-empty {
+      text-align: center;
+      padding: 14px 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Game Over Stats */
     .gameover-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 22px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .go-stat {
-      padding: 12px 8px;
-      border-radius: 14px;
+      padding: 10px 6px;
+      border-radius: 13px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.09);
     }
@@ -401,49 +665,50 @@
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--text-muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .go-stat .val {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
       color: var(--text-primary);
     }
 
     .new-record-banner {
       display: none;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       padding: 8px 14px;
       border-radius: 12px;
-      background: linear-gradient(90deg, rgba(255, 190, 11, 0.18), rgba(255, 42, 133, 0.18));
-      border: 1px solid rgba(255, 190, 11, 0.5);
-      color: var(--neon-amber);
+      background: linear-gradient(90deg, rgba(255, 215, 0, 0.22), rgba(255, 42, 133, 0.2));
+      border: 1px solid rgba(255, 215, 0, 0.6);
+      color: var(--gold);
       font-size: 13px;
-      font-weight: 800;
+      font-weight: 900;
       letter-spacing: 0.06em;
+      animation: pulseDot 0.7s infinite alternate;
     }
 
     .new-record-banner.show {
       display: block;
     }
 
+    /* Buttons */
     .btn-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       justify-content: center;
       flex-wrap: wrap;
     }
 
     .primary-btn {
-      flex: 1;
-      min-width: 150px;
-      padding: 14px 24px;
+      flex: 1 1 160px;
+      padding: 13px 20px;
       border: none;
-      border-radius: 14px;
+      border-radius: 13px;
       background: linear-gradient(135deg, var(--neon-cyan), var(--neon-blue));
       color: #04101b;
       font-family: inherit;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       letter-spacing: 0.04em;
       cursor: pointer;
@@ -461,13 +726,14 @@
     }
 
     .secondary-btn {
-      padding: 14px 20px;
-      border-radius: 14px;
+      flex: 0 1 auto;
+      padding: 13px 16px;
+      border-radius: 13px;
       border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.06);
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.18s ease;
@@ -478,13 +744,36 @@
       background: rgba(0, 245, 212, 0.1);
     }
 
+    /* Developer Credit Footer */
+    .dev-footer {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .dev-footer strong {
+      color: var(--text-primary);
+    }
+
+    .dev-footer a {
+      color: var(--neon-cyan);
+      text-decoration: none;
+    }
+
+    .dev-footer a:hover {
+      text-decoration: underline;
+    }
+
     /* =========================================================================
        MOBILE ON-SCREEN D-PAD CONTROLS
        ========================================================================= */
     #mobile-dpad {
       position: fixed;
-      bottom: 20px;
-      right: 20px;
+      bottom: 18px;
+      right: 18px;
       z-index: 12;
       display: none;
       grid-template-columns: repeat(3, 56px);
@@ -541,31 +830,37 @@
        ========================================================================= */
     @media (max-width: 768px) {
       #hud {
-        top: 10px;
-        left: 10px;
-        right: 10px;
-        gap: 8px;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        gap: 6px;
       }
       .stat-card {
-        padding: 6px 10px;
-        min-width: 60px;
-        border-radius: 11px;
+        padding: 5px 8px;
+        min-width: 54px;
+        border-radius: 10px;
       }
-      .stat-label { font-size: 9px; }
-      .stat-value { font-size: 15px; }
+      .stat-card.player-card {
+        max-width: 105px;
+      }
+      .stat-label { font-size: 8px; }
+      .stat-value { font-size: 14px; }
+      .stat-value.player-name-val { font-size: 12px; line-height: 17px; }
       .icon-btn {
-        height: 36px;
-        padding: 0 9px;
+        height: 34px;
+        padding: 0 8px;
         font-size: 11px;
       }
       .icon-btn .btn-label { display: none; }
-      #btn-camera .btn-label { display: inline; }
+      #btn-camera .btn-label, #btn-xmas .btn-label { display: inline; }
       #controls-hint { display: none; }
-      #bonus-banner { top: 108px; }
+      #bonus-banner { top: 104px; }
+      .modal-card { padding: 18px 16px 14px; }
+      .feature-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       #mobile-dpad {
         right: 50%;
         transform: translateX(50%);
-        bottom: 16px;
+        bottom: 14px;
         grid-template-columns: repeat(3, 52px);
         grid-template-rows: repeat(3, 52px);
       }
@@ -583,6 +878,10 @@
   <!-- Top Glassmorphism HUD -->
   <header id="hud">
     <div class="hud-stats">
+      <div class="stat-card glass-panel player-card">
+        <span class="stat-label">Player</span>
+        <span class="stat-value player-name-val" id="val-player">Guest</span>
+      </div>
       <div class="stat-card glass-panel" id="card-score">
         <span class="stat-label">Score</span>
         <span class="stat-value accent-cyan" id="val-score">0</span>
@@ -606,6 +905,10 @@
     </div>
 
     <div class="hud-actions">
+      <button class="icon-btn xmas-on" id="btn-xmas" title="Toggle Christmas Decorations">
+        <span>🎄</span>
+        <span class="btn-label" id="xmas-label">Deco: ON</span>
+      </button>
       <button class="icon-btn" id="btn-camera" title="Switch Camera View (C)">
         <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
         <span class="btn-label" id="camera-label">Follow</span>
@@ -665,36 +968,87 @@
     </button>
   </div>
 
-  <!-- START SCREEN -->
-  <div id="screen-start" class="overlay">
+  <!-- NAME-ONLY LOGIN SCREEN -->
+  <div id="screen-login" class="overlay hidden">
     <div class="modal-card glass-panel">
-      <div class="badge-pill">3D Cyber Arcade</div>
+      <div class="badge-pill">Player Check-In</div>
       <h1 class="modal-title">NEON VIPER 3D</h1>
-      <p class="modal-subtitle">
-        Glide across the glowing grid, collect energy orbs, dodge hazard blocks from Level 2 onward, and chase a new high score.
-      </p>
+      <p class="modal-subtitle">Enter your name to join the global Top 10 leaderboard. No password or email needed.</p>
+
+      <form class="login-form" id="login-form" novalidate>
+        <input
+          type="text"
+          id="player-name-input"
+          class="name-input"
+          placeholder="Your Name (2–20 chars)"
+          minlength="2"
+          maxlength="20"
+          autocomplete="nickname"
+          required
+        />
+        <div class="input-error" id="login-error"></div>
+        <button type="submit" class="primary-btn" id="btn-login-submit">ENTER ARENA</button>
+      </form>
+
+      <div class="dev-footer">
+        <strong>Developed by:</strong> Umayanga Samarawickrama<br />
+        WhatsApp: <a href="https://wa.me/94702547276" target="_blank" rel="noopener">0702547276</a> •
+        Email: <a href="mailto:kavinduumayanga737@gmail.com">kavinduumayanga737@gmail.com</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="screen-start" class="overlay hidden">
+    <div class="modal-card glass-panel">
+      <div class="xmas-banner" id="start-xmas-banner">🎄 Merry Christmas! 🎅</div>
+      <h1 class="modal-title">NEON VIPER 3D</h1>
+      <div class="player-greeting">
+        Playing as <b id="start-player-name">Player</b>
+      </div>
 
       <div class="feature-grid">
         <div class="feature-item">
-          <strong>Smooth Controls</strong>
-          WASD / Arrows, Swipes &amp; On-Screen D-Pad
+          <strong>Easy Start Speed</strong>
+          Smooth glide, rises every 5 orbs
         </div>
         <div class="feature-item">
-          <strong>Dynamic Levels</strong>
-          Speed &amp; Obstacles rise every 5 orbs
+          <strong>5s Bonus Crystals</strong>
+          Grab fast for +50 pts
         </div>
         <div class="feature-item">
-          <strong>5s Bonus Orbs</strong>
-          Grab golden crystals fast for +50 pts
+          <strong>Level 2+ Obstacles</strong>
+          Dodge neon hazard blocks
         </div>
         <div class="feature-item">
-          <strong>3 Camera Modes</strong>
-          Follow, Top-Down &amp; Free 3D Orbit
+          <strong>3 Camera Views</strong>
+          Follow, Top &amp; Free 3D Orbit
         </div>
+      </div>
+
+      <!-- Real-Time Global Leaderboard -->
+      <div class="leaderboard-box">
+        <div class="lb-header">
+          <span class="lb-title">🏆 Global Top 10</span>
+          <span class="status-badge online" id="lb-status-start">
+            <span class="status-dot"></span>
+            <span class="status-text">Online</span>
+          </span>
+        </div>
+        <ul class="lb-list" id="lb-list-start">
+          <li class="lb-empty">Loading leaderboard...</li>
+        </ul>
       </div>
 
       <div class="btn-row">
         <button class="primary-btn" id="btn-start">START GAME</button>
+        <button class="secondary-btn" id="btn-change-player-start">Change Player</button>
+      </div>
+
+      <div class="dev-footer">
+        <strong>Developed by:</strong> Umayanga Samarawickrama<br />
+        WhatsApp: <a href="https://wa.me/94702547276" target="_blank" rel="noopener">0702547276</a> •
+        Email: <a href="mailto:kavinduumayanga737@gmail.com">kavinduumayanga737@gmail.com</a>
       </div>
     </div>
   </div>
@@ -704,7 +1058,7 @@
     <div class="modal-card glass-panel">
       <div class="badge-pill">Paused</div>
       <h2 class="modal-title">SYSTEM HOLD</h2>
-      <p class="modal-subtitle">Take a breather. Press Space or click Resume to jump right back into the grid.</p>
+      <p class="modal-subtitle">Press Space or click Resume to jump right back onto the glowing grid.</p>
       <div class="btn-row">
         <button class="primary-btn" id="btn-resume">RESUME</button>
         <button class="secondary-btn" id="btn-pause-restart">RESTART</button>
@@ -717,7 +1071,7 @@
     <div class="modal-card glass-panel">
       <div class="badge-pill danger" id="gameover-reason">Collision Detected</div>
       <h2 class="modal-title">GAME OVER</h2>
-      <div class="new-record-banner" id="new-record-banner">NEW HIGH SCORE!</div>
+      <div class="new-record-banner" id="new-record-banner">👑 NEW HIGH SCORE! 👑</div>
 
       <div class="gameover-stats">
         <div class="go-stat">
@@ -734,8 +1088,29 @@
         </div>
       </div>
 
+      <!-- Real-Time Global Leaderboard -->
+      <div class="leaderboard-box">
+        <div class="lb-header">
+          <span class="lb-title">🏆 Global Top 10</span>
+          <span class="status-badge online" id="lb-status-go">
+            <span class="status-dot"></span>
+            <span class="status-text">Online</span>
+          </span>
+        </div>
+        <ul class="lb-list" id="lb-list-go">
+          <li class="lb-empty">Loading leaderboard...</li>
+        </ul>
+      </div>
+
       <div class="btn-row">
         <button class="primary-btn" id="btn-restart">PLAY AGAIN</button>
+        <button class="secondary-btn" id="btn-change-player-go">Change Player</button>
+      </div>
+
+      <div class="dev-footer">
+        <strong>Developed by:</strong> Umayanga Samarawickrama<br />
+        WhatsApp: <a href="https://wa.me/94702547276" target="_blank" rel="noopener">0702547276</a> •
+        Email: <a href="mailto:kavinduumayanga737@gmail.com">kavinduumayanga737@gmail.com</a>
       </div>
     </div>
   </div>
@@ -750,11 +1125,11 @@
       const CONFIG = {
         GRID_SIZE: 20,              // 20x20 board (cells 0..19)
         CELL_SIZE: 1.0,             // World units per grid cell
-        BASE_SPEED: 6.0,            // Starting speed in cells per second
-        SPEED_INCREMENT: 0.95,      // Speed added per level-up
-        MAX_SPEED: 15.5,            // Maximum speed cap
+        BASE_SPEED: 3.5,            // Slow, easy starting speed (cells/sec)
+        SPEED_INCREMENT: 0.6,       // Speed added per level-up (every 5 orbs)
+        MAX_SPEED: 12.0,            // Maximum speed cap
         FOODS_PER_LEVEL: 5,         // Eat 5 foods to level up
-        NORMAL_POINTS: 10,          // Points per normal orb (scaled slightly by level)
+        NORMAL_POINTS: 10,          // Points per normal orb (scales slightly by level)
         BONUS_POINTS: 50,           // Points per bonus orb
         BONUS_DURATION: 5.0,        // Seconds before bonus orb disappears
         BONUS_SPAWN_MIN: 3,         // Minimum foods eaten between bonus spawns
@@ -762,13 +1137,250 @@
         OBSTACLES_PER_LEVEL: 3,     // Obstacles added each level from Level 2+
         MAX_OBSTACLES: 27,          // Cap obstacles so board stays fair
         STORAGE_KEY_HIGH: 'neonViper3D_highScore',
-        STORAGE_KEY_MUTE: 'neonViper3D_muted'
+        STORAGE_KEY_MUTE: 'neonViper3D_muted',
+        STORAGE_KEY_PLAYER: 'neonViper3D_playerName',
+        STORAGE_KEY_XMAS: 'neonViper3D_xmasDeco',
+        STORAGE_KEY_LOCAL_LB: 'neonViper3D_localLeaderboard'
       };
 
       const HALF_BOARD = (CONFIG.GRID_SIZE * CONFIG.CELL_SIZE) / 2;
 
       /* =======================================================================
-         2. WEB AUDIO API SOUND SYNTHESIZER (Zero external audio files)
+         2. NAME SANITIZATION & VALIDATION
+         ======================================================================= */
+      function sanitizeName(raw) {
+        if (typeof raw !== 'string') return '';
+        return raw
+          .replace(/[<>&"'`\\]/g, '')
+          .replace(/[\u0000-\u001F\u007F]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 20);
+      }
+
+      function isValidName(name) {
+        return typeof name === 'string' && name.length >= 2 && name.length <= 20;
+      }
+
+      /* =======================================================================
+         3. FIREBASE ONLINE LEADERBOARD + LOCAL FALLBACK
+         ======================================================================= */
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHiZStlAK9RbojDcynV08K960ueJF1wV0",
+        authDomain: "snake-d1d83.firebaseapp.com",
+        projectId: "snake-d1d83",
+        storageBucket: "snake-d1d83.firebasestorage.app",
+        messagingSenderId: "866926122233",
+        appId: "1:866926122233:web:314d305f3de30be0ca3e28",
+        measurementId: "G-V8Z2F76QYD"
+      };
+
+      const leaderboardState = {
+        db: null,
+        mode: navigator.onLine ? 'online' : 'local', // 'online' or 'local'
+        entries: [],
+        unsubscribe: null,
+        globalTopScore: 0
+      };
+
+      function loadLocalLeaderboard() {
+        try {
+          const raw = localStorage.getItem(CONFIG.STORAGE_KEY_LOCAL_LB);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(parsed)) return [];
+          return parsed
+            .filter(item => item && isValidName(sanitizeName(item.name)) && typeof item.score === 'number')
+            .map(item => ({ name: sanitizeName(item.name), score: Math.max(0, Math.min(100000, Math.floor(item.score))) }))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 10);
+        } catch {
+          return [];
+        }
+      }
+
+      function saveLocalLeaderboard(entries) {
+        try {
+          localStorage.setItem(CONFIG.STORAGE_KEY_LOCAL_LB, JSON.stringify(entries.slice(0, 10)));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
+      function addToLocalLeaderboard(name, score) {
+        const list = loadLocalLeaderboard();
+        list.push({ name, score });
+        list.sort((a, b) => b.score - a.score);
+        const top10 = list.slice(0, 10);
+        saveLocalLeaderboard(top10);
+        return top10;
+      }
+
+      function updateLeaderboardStatusBadges() {
+        const isOnline = leaderboardState.mode === 'online' && navigator.onLine;
+        ['lb-status-start', 'lb-status-go'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.classList.toggle('online', isOnline);
+          el.classList.toggle('local', !isOnline);
+          const textEl = el.querySelector('.status-text');
+          if (textEl) textEl.textContent = isOnline ? 'Online' : 'Local';
+        });
+      }
+
+      function renderLeaderboard() {
+        updateLeaderboardStatusBadges();
+        const entries = leaderboardState.entries;
+        leaderboardState.globalTopScore = entries.length > 0 ? entries[0].score : 0;
+
+        // Keep Best HUD card synced with the highest visible record or personal best
+        if (typeof game !== 'undefined') {
+          const displayBest = Math.max(game.highScore, leaderboardState.globalTopScore);
+          document.getElementById('val-high').textContent = displayBest;
+        }
+
+        ['lb-list-start', 'lb-list-go'].forEach(listId => {
+          const ul = document.getElementById(listId);
+          if (!ul) return;
+          ul.innerHTML = '';
+
+          if (!entries || entries.length === 0) {
+            const emptyLi = document.createElement('li');
+            emptyLi.className = 'lb-empty';
+            emptyLi.textContent = 'No scores yet — be the first #1!';
+            ul.appendChild(emptyLi);
+            return;
+          }
+
+          entries.slice(0, 10).forEach((entry, index) => {
+            const li = document.createElement('li');
+            const isTop = index === 0;
+            const isMe = typeof game !== 'undefined' && entry.name === game.playerName;
+            li.className = `lb-row${isTop ? ' rank-1' : ''}${isMe ? ' is-me' : ''}`;
+
+            const rankSpan = document.createElement('span');
+            rankSpan.className = 'lb-rank';
+            rankSpan.textContent = isTop ? '👑' : `#${index + 1}`;
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'lb-name';
+            nameSpan.textContent = entry.name; // Safe textContent prevents XSS
+
+            const scoreSpan = document.createElement('span');
+            scoreSpan.className = 'lb-score';
+            scoreSpan.textContent = String(entry.score);
+
+            li.appendChild(rankSpan);
+            li.appendChild(nameSpan);
+            li.appendChild(scoreSpan);
+            ul.appendChild(li);
+          });
+        });
+      }
+
+      function initFirebaseLeaderboard() {
+        leaderboardState.entries = loadLocalLeaderboard();
+        renderLeaderboard();
+
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+          leaderboardState.mode = 'local';
+          renderLeaderboard();
+          return;
+        }
+
+        try {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          leaderboardState.db = firebase.firestore();
+
+          leaderboardState.unsubscribe = leaderboardState.db
+            .collection('leaderboard')
+            .orderBy('score', 'desc')
+            .limit(10)
+            .onSnapshot(
+              (snapshot) => {
+                const onlineEntries = [];
+                snapshot.forEach(doc => {
+                  const data = doc.data();
+                  const clean = sanitizeName(data && data.name ? String(data.name) : '');
+                  const sc = typeof data.score === 'number' ? Math.max(0, Math.min(100000, Math.floor(data.score))) : 0;
+                  if (isValidName(clean)) {
+                    onlineEntries.push({ name: clean, score: sc });
+                  }
+                });
+
+                if (navigator.onLine) {
+                  leaderboardState.mode = 'online';
+                  leaderboardState.entries = onlineEntries;
+                  if (onlineEntries.length > 0) saveLocalLeaderboard(onlineEntries);
+                } else {
+                  leaderboardState.mode = 'local';
+                  if (onlineEntries.length > 0) leaderboardState.entries = onlineEntries;
+                }
+                renderLeaderboard();
+              },
+              () => {
+                // Network/rules/offline error fallback: never freeze or break gameplay
+                leaderboardState.mode = 'local';
+                leaderboardState.entries = loadLocalLeaderboard();
+                renderLeaderboard();
+              }
+            );
+        } catch {
+          leaderboardState.mode = 'local';
+          leaderboardState.entries = loadLocalLeaderboard();
+          renderLeaderboard();
+        }
+      }
+
+      function submitScoreToLeaderboard(playerName, rawScore) {
+        const cleanName = sanitizeName(playerName);
+        if (!isValidName(cleanName)) return;
+
+        const cleanScore = Math.max(0, Math.min(100000, Math.floor(Number(rawScore) || 0)));
+
+        // Always update local fallback immediately
+        const updatedLocal = addToLocalLeaderboard(cleanName, cleanScore);
+        if (leaderboardState.mode === 'local' || !navigator.onLine || !leaderboardState.db) {
+          leaderboardState.entries = updatedLocal;
+          renderLeaderboard();
+        }
+
+        if (leaderboardState.db && navigator.onLine) {
+          try {
+            // Exact 3 fields required by Firestore rules: name, score, date (serverTimestamp)
+            leaderboardState.db
+              .collection('leaderboard')
+              .add({
+                name: cleanName,
+                score: cleanScore,
+                date: firebase.firestore.FieldValue.serverTimestamp()
+              })
+              .catch(() => {
+                leaderboardState.mode = 'local';
+                leaderboardState.entries = loadLocalLeaderboard();
+                renderLeaderboard();
+              });
+          } catch {
+            leaderboardState.mode = 'local';
+            renderLeaderboard();
+          }
+        }
+      }
+
+      window.addEventListener('online', () => {
+        if (leaderboardState.db) leaderboardState.mode = 'online';
+        renderLeaderboard();
+      });
+
+      window.addEventListener('offline', () => {
+        leaderboardState.mode = 'local';
+        leaderboardState.entries = loadLocalLeaderboard();
+        renderLeaderboard();
+      });
+
+      /* =======================================================================
+         4. WEB AUDIO API SOUND SYNTHESIZER (Zero external audio files)
          ======================================================================= */
       class SoundFX {
         constructor() {
@@ -837,18 +1449,18 @@
       const soundFX = new SoundFX();
 
       /* =======================================================================
-         3. THREE.JS SCENE, RENDERER, LIGHTS, FLOOR & WALLS
+         5. THREE.JS SCENE, RENDERER, LIGHTS, FLOOR & WALLS
          ======================================================================= */
       const container = document.getElementById('game-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x050811);
-      scene.fog = new THREE.FogExp2(0x050811, 0.017);
+      scene.fog = new THREE.FogExp2(0x050811, 0.016);
 
       const camera = new THREE.PerspectiveCamera(
         54,
         window.innerWidth / window.innerHeight,
         0.1,
-        150
+        160
       );
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -861,10 +1473,10 @@
       container.appendChild(renderer.domElement);
 
       // --- Dynamic & Ambient Lighting ---
-      const ambientLight = new THREE.AmbientLight(0x283655, 0.75);
+      const ambientLight = new THREE.AmbientLight(0x283655, 0.8);
       scene.add(ambientLight);
 
-      const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x090d1a, 0.55);
+      const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x090d1a, 0.58);
       scene.add(hemiLight);
 
       const dirLight = new THREE.DirectionalLight(0xdbeafe, 1.35);
@@ -874,7 +1486,7 @@
       dirLight.shadow.mapSize.height = 2048;
       dirLight.shadow.camera.near = 2;
       dirLight.shadow.camera.far = 65;
-      const d = HALF_BOARD + 4;
+      const d = HALF_BOARD + 6;
       dirLight.shadow.camera.left = -d;
       dirLight.shadow.camera.right = d;
       dirLight.shadow.camera.top = d;
@@ -882,17 +1494,15 @@
       dirLight.shadow.bias = -0.0005;
       scene.add(dirLight);
 
-      // Subtle rim accent light from opposite side
       const rimLight = new THREE.DirectionalLight(0x9b5de5, 0.45);
       rimLight.position.set(-16, 10, -16);
       scene.add(rimLight);
 
-      // Dynamic point light following the snake head
       const snakeHeadLight = new THREE.PointLight(0x00f5d4, 1.6, 8.5, 1.8);
       snakeHeadLight.position.set(0, 1.4, 0);
       scene.add(snakeHeadLight);
 
-      // --- Procedural Neon Grid Floor Texture (No external images) ---
+      // --- Procedural Neon Grid Floor Texture ---
       function createGridTexture() {
         const size = 256;
         const canvas = document.createElement('canvas');
@@ -900,23 +1510,19 @@
         canvas.height = size;
         const ctx = canvas.getContext('2d');
 
-        // Dark metallic tile fill
         ctx.fillStyle = '#090f1e';
         ctx.fillRect(0, 0, size, size);
 
-        // Subtle inner bevel glow
         const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size * 0.7);
         grad.addColorStop(0, 'rgba(18, 32, 62, 0.55)');
         grad.addColorStop(1, 'rgba(7, 11, 22, 0.95)');
         ctx.fillStyle = grad;
         ctx.fillRect(4, 4, size - 8, size - 8);
 
-        // Crisp neon grid border
         ctx.strokeStyle = 'rgba(0, 245, 212, 0.24)';
         ctx.lineWidth = 4;
         ctx.strokeRect(0, 0, size, size);
 
-        // Corner micro-dot accent
         ctx.fillStyle = 'rgba(59, 130, 246, 0.5)';
         ctx.fillRect(0, 0, 8, 8);
 
@@ -928,7 +1534,6 @@
         return tex;
       }
 
-      // Main Game Board Floor
       const floorGeo = new THREE.PlaneGeometry(CONFIG.GRID_SIZE * CONFIG.CELL_SIZE, CONFIG.GRID_SIZE * CONFIG.CELL_SIZE);
       const floorMat = new THREE.MeshStandardMaterial({
         map: createGridTexture(),
@@ -940,9 +1545,8 @@
       floorMesh.receiveShadow = true;
       scene.add(floorMesh);
 
-      // Outer dark void deck under the arena for depth
       const outerDeck = new THREE.Mesh(
-        new THREE.PlaneGeometry(140, 140),
+        new THREE.PlaneGeometry(150, 150),
         new THREE.MeshStandardMaterial({ color: 0x04060e, roughness: 0.9, metalness: 0.1 })
       );
       outerDeck.rotation.x = -Math.PI / 2;
@@ -971,10 +1575,10 @@
         });
 
         const walls = [
-          { w: span, d: wallThick, x: 0, z: -(HALF_BOARD + wallThick / 2) }, // North
-          { w: span, d: wallThick, x: 0, z: (HALF_BOARD + wallThick / 2) },  // South
-          { w: wallThick, d: CONFIG.GRID_SIZE * CONFIG.CELL_SIZE, x: -(HALF_BOARD + wallThick / 2), z: 0 }, // West
-          { w: wallThick, d: CONFIG.GRID_SIZE * CONFIG.CELL_SIZE, x: (HALF_BOARD + wallThick / 2), z: 0 }   // East
+          { w: span, d: wallThick, x: 0, z: -(HALF_BOARD + wallThick / 2) },
+          { w: span, d: wallThick, x: 0, z: (HALF_BOARD + wallThick / 2) },
+          { w: wallThick, d: CONFIG.GRID_SIZE * CONFIG.CELL_SIZE, x: -(HALF_BOARD + wallThick / 2), z: 0 },
+          { w: wallThick, d: CONFIG.GRID_SIZE * CONFIG.CELL_SIZE, x: (HALF_BOARD + wallThick / 2), z: 0 }
         ];
 
         walls.forEach(cfg => {
@@ -984,7 +1588,6 @@
           base.receiveShadow = true;
           wallGroup.add(base);
 
-          // Glowing top neon strip
           const trim = new THREE.Mesh(
             new THREE.BoxGeometry(cfg.w - 0.05, 0.1, cfg.d - 0.05),
             neonTrimMat
@@ -993,7 +1596,6 @@
           wallGroup.add(trim);
         });
 
-        // Glowing corner pylons
         const cornerPos = HALF_BOARD + wallThick / 2;
         const pylonGeo = new THREE.BoxGeometry(0.85, wallH + 0.45, 0.85);
         [
@@ -1013,7 +1615,285 @@
       buildWalls();
 
       /* =======================================================================
-         4. HELPER UTILITIES
+         6. CHRISTMAS DECORATIONS (Trees, Gifts, Candy Canes, Lights, Snow, Hat)
+         ======================================================================= */
+      const xmasWorldGroup = new THREE.Group();
+      scene.add(xmasWorldGroup);
+
+      const xmasTwinkleBulbs = [];
+      const xmasTreeStars = [];
+
+      // Soft radial glow texture for falling snowflakes
+      function createSnowTexture() {
+        const size = 64;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+        g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        g.addColorStop(0.45, 'rgba(200, 245, 255, 0.8)');
+        g.addColorStop(1, 'rgba(200, 245, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // Falling Snow System (450 particles over the whole arena)
+      const SNOW_COUNT = 450;
+      const snowGeo = new THREE.BufferGeometry();
+      const snowPositions = new Float32Array(SNOW_COUNT * 3);
+      const snowSpeeds = new Float32Array(SNOW_COUNT);
+      const snowPhases = new Float32Array(SNOW_COUNT);
+
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        snowPositions[i * 3] = (Math.random() - 0.5) * 52;
+        snowPositions[i * 3 + 1] = Math.random() * 24;
+        snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 52;
+        snowSpeeds[i] = 1.6 + Math.random() * 2.4;
+        snowPhases[i] = Math.random() * Math.PI * 2;
+      }
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+
+      const snowMat = new THREE.PointsMaterial({
+        size: 0.34,
+        map: createSnowTexture(),
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const snowPoints = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowPoints);
+
+      function buildChristmasTree(x, z, scale = 1.0) {
+        const tree = new THREE.Group();
+        tree.position.set(x, 0, z);
+        tree.scale.setScalar(scale);
+
+        // Trunk
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.32, 0.9, 10),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 })
+        );
+        trunk.position.y = 0.45;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        // Three layered neon-emerald pine cones
+        const foliageMat = new THREE.MeshStandardMaterial({
+          color: 0x0f5132,
+          emissive: 0x064e3b,
+          emissiveIntensity: 0.35,
+          roughness: 0.55
+        });
+
+        const tiers = [
+          { r: 1.35, h: 1.7, y: 1.55 },
+          { r: 1.05, h: 1.45, y: 2.45 },
+          { r: 0.72, h: 1.2, y: 3.28 }
+        ];
+
+        const ornamentColors = [0xff2a55, 0xffbe0b, 0x00f5d4, 0x3b82f6];
+        tiers.forEach((tier, tIdx) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 14), foliageMat);
+          cone.position.y = tier.y;
+          cone.castShadow = true;
+          cone.receiveShadow = true;
+          tree.add(cone);
+
+          // Glowing ornaments around each tier
+          const bulbCount = 5 - tIdx;
+          for (let b = 0; b < bulbCount; b++) {
+            const ang = (b / bulbCount) * Math.PI * 2 + tIdx * 0.7;
+            const colorHex = ornamentColors[(b + tIdx) % ornamentColors.length];
+            const bulbMat = new THREE.MeshStandardMaterial({
+              color: colorHex,
+              emissive: colorHex,
+              emissiveIntensity: 1.4,
+              roughness: 0.2
+            });
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), bulbMat);
+            bulb.position.set(
+              Math.cos(ang) * (tier.r * 0.82),
+              tier.y - tier.h * 0.28,
+              Math.sin(ang) * (tier.r * 0.82)
+            );
+            tree.add(bulb);
+            xmasTwinkleBulbs.push({ mat: bulbMat, phase: ang + x * 0.3 + z * 0.2 });
+          }
+        });
+
+        // Glowing golden star on top
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28, 0),
+          new THREE.MeshStandardMaterial({
+            color: 0xffd700,
+            emissive: 0xffbe0b,
+            emissiveIntensity: 1.8,
+            roughness: 0.15
+          })
+        );
+        star.position.y = 4.05;
+        tree.add(star);
+        xmasTreeStars.push(star);
+
+        xmasWorldGroup.add(tree);
+      }
+
+      function buildGiftBox(x, z, boxColor, ribbonColor, size = 0.8, rotY = 0) {
+        const gift = new THREE.Group();
+        gift.position.set(x, size / 2, z);
+        gift.rotation.y = rotY;
+
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(size, size, size),
+          new THREE.MeshStandardMaterial({
+            color: boxColor,
+            emissive: boxColor,
+            emissiveIntensity: 0.25,
+            roughness: 0.35
+          })
+        );
+        box.castShadow = true;
+        box.receiveShadow = true;
+        gift.add(box);
+
+        const ribMat = new THREE.MeshStandardMaterial({
+          color: ribbonColor,
+          emissive: ribbonColor,
+          emissiveIntensity: 0.7,
+          roughness: 0.25
+        });
+
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(size + 0.04, size + 0.03, size * 0.18), ribMat);
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(size * 0.18, size + 0.03, size + 0.04), ribMat);
+        gift.add(rib1, rib2);
+
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(size * 0.16, size * 0.05, 8, 14), ribMat);
+        bow.position.y = size / 2 + size * 0.08;
+        bow.rotation.x = Math.PI / 2;
+        gift.add(bow);
+
+        xmasWorldGroup.add(gift);
+      }
+
+      function buildCandyCane(x, z, rotY = 0) {
+        const cane = new THREE.Group();
+        cane.position.set(x, 0, z);
+        cane.rotation.y = rotY;
+
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xff2a55, emissive: 0xff1e4d, emissiveIntensity: 0.65, roughness: 0.25 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xcbd5e1, emissiveIntensity: 0.3, roughness: 0.25 });
+
+        // Striped vertical shaft
+        const segCount = 6;
+        const segH = 0.24;
+        for (let i = 0; i < segCount; i++) {
+          const seg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.09, segH, 10),
+            i % 2 === 0 ? redMat : whiteMat
+          );
+          seg.position.y = segH / 2 + i * segH;
+          seg.castShadow = true;
+          cane.add(seg);
+        }
+
+        // Curved J-hook top
+        const hookSteps = 6;
+        const radius = 0.24;
+        const baseY = segCount * segH;
+        for (let i = 0; i <= hookSteps; i++) {
+          const a = (i / hookSteps) * Math.PI;
+          const ball = new THREE.Mesh(
+            new THREE.SphereGeometry(0.095, 10, 8),
+            i % 2 === 0 ? redMat : whiteMat
+          );
+          ball.position.set(
+            radius - Math.cos(a) * radius,
+            baseY + Math.sin(a) * radius,
+            0
+          );
+          cane.add(ball);
+        }
+
+        xmasWorldGroup.add(cane);
+      }
+
+      function buildBoardEdgeLights() {
+        // String of glowing Red / Green / Gold bulbs mounted neatly along the 4 perimeter wall tops
+        const bulbColors = [0xff2a55, 0x22c55e, 0xffbe0b];
+        const edgeDist = HALF_BOARD + 0.3;
+        const bulbGeo = new THREE.SphereGeometry(0.13, 10, 8);
+        const yPos = 1.2;
+
+        let colorIndex = 0;
+        for (let t = -HALF_BOARD; t <= HALF_BOARD; t += 1.66) {
+          const positions = [
+            [t, -edgeDist],
+            [t, edgeDist],
+            [-edgeDist, t],
+            [edgeDist, t]
+          ];
+          positions.forEach(([bx, bz]) => {
+            const col = bulbColors[colorIndex % bulbColors.length];
+            colorIndex++;
+            const mat = new THREE.MeshStandardMaterial({
+              color: col,
+              emissive: col,
+              emissiveIntensity: 1.7,
+              roughness: 0.15
+            });
+            const bulb = new THREE.Mesh(bulbGeo, mat);
+            bulb.position.set(bx, yPos, bz);
+            xmasWorldGroup.add(bulb);
+            xmasTwinkleBulbs.push({ mat, phase: colorIndex * 0.65 });
+          });
+        }
+      }
+
+      function buildAllChristmasDecorations() {
+        // Trees positioned safely outside perimeter walls (never blocking board)
+        const treeCoords = [
+          [-13.8, -13.8, 1.15],
+          [13.8, -13.8, 1.15],
+          [-13.8, 13.8, 1.1],
+          [13.8, 13.8, 1.1],
+          [0, -14.8, 1.25],
+          [-14.8, 0, 1.05],
+          [14.8, 0, 1.05],
+          [-8.2, -14.4, 0.9],
+          [8.2, -14.4, 0.9],
+          [-14.4, 7.8, 0.85],
+          [14.4, -7.8, 0.85]
+        ];
+        treeCoords.forEach(([x, z, s]) => buildChristmasTree(x, z, s));
+
+        // Gift boxes around corners and wall sides
+        buildGiftBox(-12.2, -12.4, 0xff2a55, 0xffd700, 0.85, 0.3);
+        buildGiftBox(-13.1, -11.6, 0x22c55e, 0xff2a55, 0.62, -0.4);
+        buildGiftBox(12.2, -12.3, 0x3b82f6, 0xffd700, 0.82, -0.25);
+        buildGiftBox(13.0, -11.5, 0xffbe0b, 0xff2a55, 0.58, 0.5);
+        buildGiftBox(-12.3, 12.2, 0x9b5de5, 0x00f5d4, 0.78, 0.4);
+        buildGiftBox(12.3, 12.2, 0x22c55e, 0xffd700, 0.8, -0.35);
+        buildGiftBox(1.8, -13.2, 0xff2a55, 0xffffff, 0.72, 0.2);
+        buildGiftBox(-2.0, -13.1, 0x00f5d4, 0xffbe0b, 0.64, -0.3);
+
+        // Candy canes flanking the board edges
+        buildCandyCane(-11.8, -6.5, 0.4);
+        buildCandyCane(11.8, -6.5, -0.4);
+        buildCandyCane(-11.8, 6.5, 2.7);
+        buildCandyCane(11.8, 6.5, -2.7);
+        buildCandyCane(-5.5, -11.9, 0.15);
+        buildCandyCane(5.5, -11.9, -0.15);
+
+        // Twinkling wall-edge string lights
+        buildBoardEdgeLights();
+      }
+      buildAllChristmasDecorations();
+
+      /* =======================================================================
+         7. HELPER UTILITIES
          ======================================================================= */
       function cellKey(x, z) {
         return `${x},${z}`;
@@ -1038,17 +1918,14 @@
       }
 
       /* =======================================================================
-         5. 3D ENTITIES: SNAKE, FOOD, BONUS FOOD, OBSTACLES, PARTICLES
+         8. 3D ENTITIES: SNAKE (+ SANTA HAT), FOOD, BONUS, OBSTACLES, PARTICLES
          ======================================================================= */
-
-      // --- 3D Snake Mesh Builder (Connected rounded segments + sculpted head & eyes) ---
       const snakeVisualGroup = new THREE.Group();
       scene.add(snakeVisualGroup);
 
       const sphereUnitGeo = new THREE.SphereGeometry(1, 22, 16);
       const cylUnitGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, false);
 
-      // Head group with eyes and snout accent
       const snakeHeadGroup = new THREE.Group();
       const headMat = new THREE.MeshStandardMaterial({
         color: 0x00f5d4,
@@ -1063,7 +1940,6 @@
       headMesh.receiveShadow = true;
       snakeHeadGroup.add(headMesh);
 
-      // Glowing cyber crest along top of head
       const crestMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.12, 0.48),
         new THREE.MeshStandardMaterial({
@@ -1076,7 +1952,34 @@
       crestMesh.position.set(0, 0.34, -0.05);
       snakeHeadGroup.add(crestMesh);
 
-      // Eyes (positioned toward +Z in local space; rotated by smoothHeadAngle)
+      // Small Santa Hat on Snake's Head (toggled with Christmas Deco)
+      const santaHatGroup = new THREE.Group();
+      const hatBrim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.27, 0.085, 10, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcbd5e1, emissiveIntensity: 0.3, roughness: 0.5 })
+      );
+      hatBrim.rotation.x = Math.PI / 2;
+      hatBrim.position.set(0, 0.34, -0.03);
+      santaHatGroup.add(hatBrim);
+
+      const hatCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.26, 0.56, 18),
+        new THREE.MeshStandardMaterial({ color: 0xff1e42, emissive: 0xb91c1c, emissiveIntensity: 0.45, roughness: 0.4 })
+      );
+      hatCone.position.set(0, 0.59, -0.1);
+      hatCone.rotation.x = -0.3;
+      hatCone.castShadow = true;
+      santaHatGroup.add(hatCone);
+
+      const hatPom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe2e8f0, emissiveIntensity: 0.4, roughness: 0.4 })
+      );
+      hatPom.position.set(0, 0.84, -0.18);
+      santaHatGroup.add(hatPom);
+      snakeHeadGroup.add(santaHatGroup);
+
+      // Eyes & Animated Tongue
       const eyeWhiteMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: 0xa5f3fc,
@@ -1095,7 +1998,6 @@
         snakeHeadGroup.add(pupil);
       });
 
-      // Tiny animated neon tongue
       const tongueMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.06, 0.02, 0.32),
         new THREE.MeshBasicMaterial({ color: 0xff2a85 })
@@ -1105,15 +2007,14 @@
 
       snakeVisualGroup.add(snakeHeadGroup);
 
-      // Segment & bridge pools for zero-allocation smooth updates
       const segmentSpheres = [];
       const segmentBridges = [];
 
       function getSegmentColor(index, total) {
         const t = total <= 1 ? 0 : index / (total - 1);
-        const c1 = new THREE.Color(0x00f5d4); // Neon cyan head
-        const c2 = new THREE.Color(0x3b82f6); // Electric blue mid
-        const c3 = new THREE.Color(0x9b5de5); // Violet tail
+        const c1 = new THREE.Color(0x00f5d4);
+        const c2 = new THREE.Color(0x3b82f6);
+        const c3 = new THREE.Color(0x9b5de5);
         if (t < 0.5) return c1.clone().lerp(c2, t * 2);
         return c2.clone().lerp(c3, (t - 0.5) * 2);
       }
@@ -1151,7 +2052,7 @@
         }
       }
 
-      // --- Glowing 3D Food (Cyber Apple / Orb) ---
+      // --- Glowing 3D Food ---
       const foodGroup = new THREE.Group();
       const foodOrb = new THREE.Mesh(
         new THREE.SphereGeometry(0.36, 24, 18),
@@ -1166,14 +2067,9 @@
       foodOrb.castShadow = true;
       foodGroup.add(foodOrb);
 
-      // Little glowing green cyber leaf & stem to look like a neon apple
       const leafMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.18, 0.05, 0.1),
-        new THREE.MeshStandardMaterial({
-          color: 0x4ade80,
-          emissive: 0x22c55e,
-          emissiveIntensity: 1.2
-        })
+        new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.2 })
       );
       leafMesh.position.set(0.08, 0.39, 0);
       leafMesh.rotation.z = 0.4;
@@ -1190,7 +2086,7 @@
       foodGroup.add(foodLight);
       scene.add(foodGroup);
 
-      // --- Special 5-Second Bonus Food (Golden Energy Crystal) ---
+      // --- Special 5-Second Bonus Food ---
       const bonusGroup = new THREE.Group();
       const bonusCore = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.38, 0),
@@ -1217,16 +2113,12 @@
       bonusGroup.visible = false;
       scene.add(bonusGroup);
 
-      // --- Obstacles Group (Appears from Level 2+) ---
+      // --- Obstacles Group (Level 2+) ---
       const obstacleGroup = new THREE.Group();
       scene.add(obstacleGroup);
       const obstacleBaseGeo = new THREE.BoxGeometry(0.86, 0.95, 0.86);
       const obstacleCoreGeo = new THREE.BoxGeometry(0.9, 0.18, 0.9);
-      const obstacleMat = new THREE.MeshStandardMaterial({
-        color: 0x1a1f35,
-        roughness: 0.4,
-        metalness: 0.6
-      });
+      const obstacleMat = new THREE.MeshStandardMaterial({ color: 0x1a1f35, roughness: 0.4, metalness: 0.6 });
       const obstacleGlowMat = new THREE.MeshStandardMaterial({
         color: 0xff3b6b,
         emissive: 0xff2a55,
@@ -1253,10 +2145,7 @@
           belt.position.y = 0.52;
           block.add(belt);
 
-          const cap = new THREE.Mesh(
-            new THREE.BoxGeometry(0.45, 0.08, 0.45),
-            obstacleGlowMat
-          );
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.45), obstacleGlowMat);
           cap.position.y = 0.98;
           block.add(cap);
 
@@ -1304,7 +2193,7 @@
             particles.splice(i, 1);
             continue;
           }
-          p.vy -= 11.5 * dt; // Gravity
+          p.vy -= 11.5 * dt;
           p.mesh.position.x += p.vx * dt;
           p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
           p.mesh.position.z += p.vz * dt;
@@ -1318,9 +2207,10 @@
       }
 
       /* =======================================================================
-         6. GAME STATE & CORE LOGIC
+         9. GAME STATE & CORE LOGIC
          ======================================================================= */
       const STATE = {
+        LOGIN: 'LOGIN',
         START: 'START',
         PLAYING: 'PLAYING',
         PAUSED: 'PAUSED',
@@ -1330,8 +2220,15 @@
       const CAMERA_MODES = ['follow', 'top', 'orbit'];
       const CAMERA_LABELS = { follow: 'Follow', top: 'Top', orbit: 'Orbit' };
 
+      const savedPlayer = sanitizeName(localStorage.getItem(CONFIG.STORAGE_KEY_PLAYER) || '');
+      const savedXmas = localStorage.getItem(CONFIG.STORAGE_KEY_XMAS);
+
       const game = {
-        state: STATE.START,
+        state: isValidName(savedPlayer) ? STATE.START : STATE.LOGIN,
+        playerName: isValidName(savedPlayer) ? savedPlayer : '',
+        xmasDecoEnabled: savedXmas === null ? true : savedXmas === 'true',
+        scoreSubmitted: false,
+
         snake: [],
         dir: { x: 1, z: 0 },
         dirQueue: [],
@@ -1365,7 +2262,6 @@
         elapsed: 0
       };
 
-      // --- Collision & Occupancy Helpers ---
       function getOccupiedSet({ includeFood = true, includeBonus = true } = {}) {
         const set = new Set();
         for (const seg of game.snake) set.add(cellKey(seg.x, seg.z));
@@ -1379,9 +2275,7 @@
         const free = [];
         for (let x = 0; x < CONFIG.GRID_SIZE; x++) {
           for (let z = 0; z < CONFIG.GRID_SIZE; z++) {
-            if (!occupiedSet.has(cellKey(x, z))) {
-              free.push({ x, z });
-            }
+            if (!occupiedSet.has(cellKey(x, z))) free.push({ x, z });
           }
         }
         return free;
@@ -1429,11 +2323,9 @@
             const key = cellKey(x, z);
             if (occupied.has(key)) continue;
 
-            // Never spawn too close to the snake head
             const manhattan = Math.abs(x - head.x) + Math.abs(z - head.z);
             if (manhattan <= 3) continue;
 
-            // Never spawn directly along the snake's immediate forward line (6 cells)
             const dx = x - head.x;
             const dz = z - head.z;
             if (
@@ -1443,7 +2335,6 @@
               continue;
             }
 
-            // Avoid clustering obstacles together to prevent trapped pockets
             let adjObs = 0;
             if (obsSet.has(cellKey(x + 1, z))) adjObs++;
             if (obsSet.has(cellKey(x - 1, z))) adjObs++;
@@ -1467,15 +2358,12 @@
       }
 
       function isCellLethal(gx, gz, willGrowOnThisStep) {
-        // Wall collision
         if (gx < 0 || gx >= CONFIG.GRID_SIZE || gz < 0 || gz >= CONFIG.GRID_SIZE) {
           return 'Wall Impact';
         }
-        // Obstacle collision
         for (const obs of game.obstacles) {
           if (obs.x === gx && obs.z === gz) return 'Obstacle Impact';
         }
-        // Self collision (tail cell is safe if snake is NOT growing on this step)
         const limit = willGrowOnThisStep ? game.snake.length : game.snake.length - 1;
         for (let i = 0; i < limit; i++) {
           if (game.snake[i].x === gx && game.snake[i].z === gz) {
@@ -1486,7 +2374,6 @@
       }
 
       function computeNextStepPlan() {
-        // Pop next buffered valid direction if available
         while (game.dirQueue.length > 0) {
           const cand = game.dirQueue.shift();
           if (cand.x !== -game.dir.x || cand.z !== -game.dir.z) {
@@ -1502,8 +2389,10 @@
       }
 
       /* =======================================================================
-         7. UI & HUD MANAGEMENT
+         10. UI & HUD MANAGEMENT
          ======================================================================= */
+      const elPlayerHud = document.getElementById('val-player');
+      const elStartPlayerName = document.getElementById('start-player-name');
       const elScore = document.getElementById('val-score');
       const elHigh = document.getElementById('val-high');
       const elLength = document.getElementById('val-length');
@@ -1518,9 +2407,18 @@
       const elToast = document.getElementById('toast-message');
       const elHintSteer = document.getElementById('hint-steer');
 
+      const screenLogin = document.getElementById('screen-login');
       const screenStart = document.getElementById('screen-start');
       const screenPause = document.getElementById('screen-pause');
       const screenGameover = document.getElementById('screen-gameover');
+
+      const loginForm = document.getElementById('login-form');
+      const nameInput = document.getElementById('player-name-input');
+      const loginError = document.getElementById('login-error');
+
+      const btnXmas = document.getElementById('btn-xmas');
+      const xmasLabel = document.getElementById('xmas-label');
+      const startXmasBanner = document.getElementById('start-xmas-banner');
 
       const btnCamera = document.getElementById('btn-camera');
       const cameraLabel = document.getElementById('camera-label');
@@ -1544,8 +2442,11 @@
       }
 
       function updateHUD() {
+        const displayName = game.playerName || 'Guest';
+        elPlayerHud.textContent = displayName;
+        elStartPlayerName.textContent = displayName;
         elScore.textContent = game.score;
-        elHigh.textContent = game.highScore;
+        elHigh.textContent = Math.max(game.highScore, leaderboardState.globalTopScore);
         elLength.textContent = game.snake.length;
         elLevel.textContent = game.level;
         const speedMult = (game.speed / CONFIG.BASE_SPEED).toFixed(1);
@@ -1563,6 +2464,17 @@
         }
       }
 
+      function updateXmasUI() {
+        const on = game.xmasDecoEnabled;
+        xmasWorldGroup.visible = on;
+        snowPoints.visible = on;
+        santaHatGroup.visible = on;
+        crestMesh.visible = !on;
+        startXmasBanner.classList.toggle('hidden', !on);
+        btnXmas.classList.toggle('xmas-on', on);
+        xmasLabel.textContent = on ? 'Deco: ON' : 'Deco: OFF';
+      }
+
       function updateMuteUI() {
         iconSoundOn.style.display = soundFX.muted ? 'none' : 'block';
         iconSoundOff.style.display = soundFX.muted ? 'block' : 'none';
@@ -1571,7 +2483,6 @@
 
       function updateCameraUI() {
         cameraLabel.textContent = CAMERA_LABELS[game.cameraMode];
-        // Update hint & mobile D-pad dim state for Follow View vs Top/Orbit
         const isFollow = game.cameraMode === 'follow';
         elHintSteer.innerHTML = isFollow
           ? '<b>A/D</b> or <b>←/→</b> Steer (Follow View)'
@@ -1584,13 +2495,46 @@
       }
 
       function syncOverlays() {
+        screenLogin.classList.toggle('hidden', game.state !== STATE.LOGIN);
         screenStart.classList.toggle('hidden', game.state !== STATE.START);
         screenPause.classList.toggle('hidden', game.state !== STATE.PAUSED);
         screenGameover.classList.toggle('hidden', game.state !== STATE.GAMEOVER);
       }
 
+      function openLoginScreen() {
+        game.state = STATE.LOGIN;
+        loginError.textContent = '';
+        nameInput.classList.remove('error');
+        nameInput.value = game.playerName;
+        syncOverlays();
+        setTimeout(() => {
+          nameInput.focus();
+          nameInput.select();
+        }, 100);
+      }
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        soundFX.ensureContext();
+        const cleaned = sanitizeName(nameInput.value);
+        if (!isValidName(cleaned)) {
+          loginError.textContent = 'Name must be 2–20 characters.';
+          nameInput.classList.add('error');
+          nameInput.focus();
+          return;
+        }
+        loginError.textContent = '';
+        nameInput.classList.remove('error');
+        game.playerName = cleaned;
+        localStorage.setItem(CONFIG.STORAGE_KEY_PLAYER, cleaned);
+        updateHUD();
+        renderLeaderboard();
+        game.state = STATE.START;
+        syncOverlays();
+      });
+
       /* =======================================================================
-         8. GAME LIFECYCLE (INIT, RESET, STEP, GAME OVER)
+         11. GAME LIFECYCLE (INIT, RESET, STEP, GAME OVER)
          ======================================================================= */
       function resetGame() {
         const midZ = Math.floor(CONFIG.GRID_SIZE / 2);
@@ -1615,6 +2559,7 @@
         game.foodsSinceBonus = 0;
         game.speed = CONFIG.BASE_SPEED;
         game.shakeTimer = 0;
+        game.scoreSubmitted = false;
 
         spawnNormalFood();
         computeNextStepPlan();
@@ -1623,6 +2568,10 @@
       }
 
       function startGame() {
+        if (!isValidName(game.playerName)) {
+          openLoginScreen();
+          return;
+        }
         soundFX.ensureContext();
         resetGame();
         game.state = STATE.PLAYING;
@@ -1646,18 +2595,31 @@
         soundFX.gameOver();
         spawnParticles(game.headWorldPos, 0xff2a55, 36, 1.35);
 
-        const isNewBest = game.score > game.highScore;
-        if (isNewBest) {
+        const recordBefore = Math.max(game.highScore, leaderboardState.globalTopScore);
+        const isNewBest = game.score > 0 && game.score > recordBefore;
+
+        if (game.score > game.highScore) {
           game.highScore = game.score;
           localStorage.setItem(CONFIG.STORAGE_KEY_HIGH, String(game.highScore));
         }
+
+        // Submit score ONCE per round on game over
+        if (!game.scoreSubmitted) {
+          game.scoreSubmitted = true;
+          submitScoreToLeaderboard(game.playerName, game.score);
+        }
+
         updateHUD();
 
         document.getElementById('gameover-reason').textContent = reasonText;
         document.getElementById('go-score').textContent = game.score;
-        document.getElementById('go-best').textContent = game.highScore;
+        document.getElementById('go-best').textContent = Math.max(game.highScore, leaderboardState.globalTopScore);
         document.getElementById('go-level').textContent = game.level;
-        document.getElementById('new-record-banner').classList.toggle('show', isNewBest && game.score > 0);
+        document.getElementById('new-record-banner').classList.toggle('show', isNewBest);
+
+        if (isNewBest) {
+          spawnParticles(game.headWorldPos, 0xffd700, 32, 1.5);
+        }
 
         syncOverlays();
       }
@@ -1678,7 +2640,6 @@
           soundFX.eat();
           spawnParticles(foodGroup.position, 0x00f5d4, 20, 1.0);
 
-          // Level up every 5 normal foods eaten
           if (game.foodsEaten % CONFIG.FOODS_PER_LEVEL === 0) {
             game.level += 1;
             game.speed = Math.min(CONFIG.MAX_SPEED, game.speed + CONFIG.SPEED_INCREMENT);
@@ -1687,7 +2648,6 @@
             popStatCard(elCardLevel);
             spawnParticles(game.headWorldPos, 0x9b5de5, 30, 1.3);
 
-            // Spawn obstacles from Level 2 onwards
             if (game.level >= 2) {
               spawnObstacles(CONFIG.OBSTACLES_PER_LEVEL);
             }
@@ -1695,7 +2655,6 @@
 
           spawnNormalFood();
 
-          // Occasionally spawn 5-second bonus food
           if (
             !game.bonusFood &&
             game.foodsSinceBonus >= CONFIG.BONUS_SPAWN_MIN &&
@@ -1716,7 +2675,6 @@
       }
 
       function updateGameSimulation(dt) {
-        // Update 5-second bonus orb timer
         if (game.bonusFood) {
           game.bonusTimer -= dt;
           if (game.bonusTimer <= 0) {
@@ -1728,7 +2686,6 @@
 
         game.moveProgress += game.speed * dt;
 
-        // Check early visual-impact collision before burying head inside wall/block/body
         const lethalReason = isCellLethal(game.nextCell.x, game.nextCell.z, game.willEatThisStep);
         if (lethalReason) {
           const impactThreshold = lethalReason === 'Wall Impact' ? 0.22 : 0.42;
@@ -1740,11 +2697,9 @@
           }
         }
 
-        // Advance completed grid steps cleanly
         while (game.moveProgress >= 1.0) {
           game.moveProgress -= 1.0;
 
-          // Re-verify collision in case high speed jumped past threshold
           const stepLethal = isCellLethal(game.nextCell.x, game.nextCell.z, game.willEatThisStep);
           if (stepLethal) {
             game.moveProgress = 0.25;
@@ -1766,7 +2721,6 @@
 
           computeNextStepPlan();
 
-          // If the new nextCell is immediately lethal and moveProgress leftover crosses threshold
           const nextLethal = isCellLethal(game.nextCell.x, game.nextCell.z, game.willEatThisStep);
           if (nextLethal) {
             const thr = nextLethal === 'Wall Impact' ? 0.22 : 0.42;
@@ -1781,7 +2735,7 @@
       }
 
       /* =======================================================================
-         9. SMOOTH SNAKE & WORLD VISUAL UPDATES
+         12. SMOOTH SNAKE, FOOD & CHRISTMAS ANIMATIONS
          ======================================================================= */
       const tempUp = new THREE.Vector3(0, 1, 0);
       const tempDiff = new THREE.Vector3();
@@ -1792,7 +2746,6 @@
         const p = game.moveProgress;
         ensureSnakePool(len + 1);
 
-        // Compute smooth continuous world positions for each segment
         const waypoints = [game.nextCell, ...game.snake];
         const positions = [];
         const radii = [];
@@ -1802,18 +2755,15 @@
           const toW = gridToWorld(waypoints[i].x, waypoints[i].z, 0.42);
           const pos = fromW.lerp(toW, p);
 
-          // Gentle vertical wave along the body when moving
           const wave = Math.sin(game.elapsed * 7 - i * 0.55) * 0.03;
           pos.y += wave;
           positions.push(pos);
 
-          // Taper radius smoothly from neck to tail
           const t = len <= 1 ? 0 : i / (len - 1);
           const r = lerp(0.39, 0.22, Math.pow(t, 0.85));
           radii.push(r);
         }
 
-        // If eating on this step, smoothly grow a new tail tip at the old tail anchor to eliminate pop
         if (game.willEatThisStep && p > 0) {
           const tailAnchor = gridToWorld(game.snake[len - 1].x, game.snake[len - 1].z, 0.42);
           positions.push(tailAnchor);
@@ -1822,7 +2772,6 @@
 
         const totalVis = positions.length;
 
-        // Position & orient sculpted head
         game.headWorldPos.copy(positions[0]);
         snakeHeadGroup.position.copy(positions[0]);
 
@@ -1830,14 +2779,11 @@
         game.smoothHeadAngle = lerpAngle(game.smoothHeadAngle, targetAngle, 1 - Math.exp(-20 * Math.max(dt, 0.016)));
         snakeHeadGroup.rotation.y = game.smoothHeadAngle;
 
-        // Tongue flick animation
         const flick = Math.sin(game.elapsed * 9) > 0.55 ? 1.15 : 0.45;
         tongueMesh.scale.z = flick;
 
-        // Move dynamic neon head point light
         snakeHeadLight.position.set(positions[0].x, 1.35, positions[0].z);
 
-        // Position body spheres
         for (let i = 0; i < segmentSpheres.length; i++) {
           const s = segmentSpheres[i];
           if (i < totalVis) {
@@ -1852,7 +2798,6 @@
           }
         }
 
-        // Position smooth tapered bridges between adjacent spheres
         for (let i = 0; i < segmentBridges.length; i++) {
           const b = segmentBridges[i];
           if (i < totalVis - 1) {
@@ -1881,7 +2826,6 @@
       }
 
       function updateFoodAnimations() {
-        // Normal food float & spin
         if (foodGroup.visible) {
           foodGroup.position.y = 0.52 + Math.sin(game.elapsed * 3.8) * 0.12;
           foodGroup.rotation.y = game.elapsed * 2.1;
@@ -1889,7 +2833,6 @@
           foodLight.intensity = 1.2 + Math.sin(game.elapsed * 5) * 0.35;
         }
 
-        // Bonus food float, fast spin & urgency pulse
         if (bonusGroup.visible) {
           bonusGroup.position.y = 0.58 + Math.sin(game.elapsed * 5.2) * 0.14;
           bonusCore.rotation.y = game.elapsed * 4.2;
@@ -1900,22 +2843,50 @@
         }
       }
 
+      function updateChristmasAnimations(dt) {
+        if (!game.xmasDecoEnabled) return;
+
+        // Gentle falling snow
+        const posAttr = snowGeo.getAttribute('position');
+        const arr = posAttr.array;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          const ix = i * 3;
+          arr[ix + 1] -= snowSpeeds[i] * dt;
+          arr[ix] += Math.sin(game.elapsed * 1.2 + snowPhases[i]) * 0.35 * dt;
+          if (arr[ix + 1] < 0) {
+            arr[ix + 1] = 24;
+            arr[ix] = (Math.random() - 0.5) * 52;
+            arr[ix + 2] = (Math.random() - 0.5) * 52;
+          }
+        }
+        posAttr.needsUpdate = true;
+
+        // Twinkling lights on trees and board edge strings
+        for (let i = 0; i < xmasTwinkleBulbs.length; i++) {
+          const b = xmasTwinkleBulbs[i];
+          b.mat.emissiveIntensity = 1.0 + 0.85 * Math.sin(game.elapsed * 4.2 + b.phase);
+        }
+
+        // Spinning tree-top stars
+        for (let i = 0; i < xmasTreeStars.length; i++) {
+          xmasTreeStars[i].rotation.y = game.elapsed * 1.8 + i;
+        }
+      }
+
       /* =======================================================================
-         10. CAMERA SYSTEM (FOLLOW / TOP / FREE ORBIT)
+         13. CAMERA SYSTEM (FOLLOW / TOP / FREE ORBIT)
          ======================================================================= */
       function updateCamera(dt) {
         const aspect = window.innerWidth / window.innerHeight;
         let desiredPos = new THREE.Vector3();
         let desiredLook = new THREE.Vector3();
 
-        if (game.state === STATE.START) {
-          // Cinematic slow orbit around the live 3D board on Start screen
-          const angle = game.elapsed * 0.24;
-          const radius = aspect < 0.8 ? 26 : 21;
-          desiredPos.set(Math.sin(angle) * radius, 13.5, Math.cos(angle) * radius);
+        if (game.state === STATE.START || game.state === STATE.LOGIN) {
+          const angle = game.elapsed * 0.22;
+          const radius = aspect < 0.8 ? 27 : 22;
+          desiredPos.set(Math.sin(angle) * radius, 13.8, Math.cos(angle) * radius);
           desiredLook.set(0, 0, 0);
         } else if (game.cameraMode === 'follow') {
-          // Smoothly rotate follow vector behind snake's heading
           const targetDir = new THREE.Vector3(game.dir.x, 0, game.dir.z);
           game.camFollowDir.lerp(targetDir, 1 - Math.exp(-4.8 * dt)).normalize();
 
@@ -1934,7 +2905,6 @@
           desiredPos.set(0, topHeight, 3.2);
           desiredLook.set(0, 0, 0);
         } else {
-          // Free Orbit View
           const sinPhi = Math.sin(game.orbitPhi);
           desiredPos.set(
             game.orbitRadius * sinPhi * Math.sin(game.orbitTheta),
@@ -1950,7 +2920,6 @@
 
         camera.position.copy(game.camPosCurrent);
 
-        // Apply subtle camera shake on collision
         if (game.shakeTimer > 0) {
           game.shakeTimer = Math.max(0, game.shakeTimer - dt);
           const mag = game.shakeTimer * 0.9;
@@ -1963,25 +2932,22 @@
       }
 
       /* =======================================================================
-         11. INPUT HANDLING (KEYBOARD, SWIPE, MOBILE D-PAD, FREE ORBIT)
+         14. INPUT HANDLING (KEYBOARD, SWIPE, MOBILE D-PAD, FREE ORBIT)
          ======================================================================= */
       function queueDirection(dx, dz) {
         if (game.state !== STATE.PLAYING) return;
         if (game.dirQueue.length >= 2) return;
         const last = game.dirQueue.length > 0 ? game.dirQueue[game.dirQueue.length - 1] : game.dir;
-        // Prevent reversing directly into self or queuing duplicate direction
         if ((dx === last.x && dz === last.z) || (dx === -last.x && dz === -last.z)) {
           return;
         }
         game.dirQueue.push({ x: dx, z: dz });
       }
 
-      // Maps screen-relative input ('up', 'down', 'left', 'right') based on active camera view
       function handleDirectionalInput(action) {
         if (game.state !== STATE.PLAYING) return;
 
         if (game.cameraMode === 'follow') {
-          // Follow View: left/right steer relative to snake's planned heading
           const refDir = game.dirQueue.length > 0 ? game.dirQueue[game.dirQueue.length - 1] : game.dir;
           if (action === 'left') {
             queueDirection(refDir.z, -refDir.x);
@@ -1992,7 +2958,6 @@
         }
 
         if (game.cameraMode === 'top') {
-          // Top View: fixed world directions (North is Up)
           const map = {
             up: [0, -1],
             down: [0, 1],
@@ -2004,7 +2969,6 @@
           return;
         }
 
-        // Free Orbit View: align directions with current camera horizontal facing!
         const camForward = new THREE.Vector3();
         camera.getWorldDirection(camForward);
         camForward.y = 0;
@@ -2018,7 +2982,6 @@
         else if (action === 'right') targetVec.copy(camRight);
         else if (action === 'left') targetVec.copy(camRight).negate();
 
-        // Snap to dominant cardinal axis
         if (Math.abs(targetVec.x) > Math.abs(targetVec.z)) {
           queueDirection(Math.sign(targetVec.x), 0);
         } else {
@@ -2026,12 +2989,18 @@
         }
       }
 
-      // Keyboard Controls
       window.addEventListener('keydown', (e) => {
+        // Never hijack keys while typing in the player name input
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+          return;
+        }
+
         const key = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
           e.preventDefault();
         }
+
+        if (game.state === STATE.LOGIN) return;
 
         if (key === ' ' || key === 'escape') {
           if (game.state === STATE.START) startGame();
@@ -2097,7 +3066,7 @@
         game.orbitRadius = Math.max(10, Math.min(40, game.orbitRadius + e.deltaY * 0.015));
       }, { passive: false });
 
-      // Touch Swipe Controls (triggers immediately once swipe distance exceeds threshold)
+      // Touch Swipe Controls
       let touchStartX = 0;
       let touchStartY = 0;
       let touchHandled = false;
@@ -2126,7 +3095,7 @@
         }
       }, { passive: true });
 
-      // On-Screen Mobile D-Pad Buttons
+      // On-Screen Mobile D-Pad
       mobileDpad.querySelectorAll('.dpad-btn').forEach(btn => {
         const dir = btn.dataset.dir;
         const trigger = (e) => {
@@ -2140,7 +3109,6 @@
         btn.addEventListener('mousedown', trigger);
       });
 
-      // Auto-show D-Pad on touch/mobile devices
       const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
       if (isTouchDevice) {
         mobileDpad.classList.add('visible');
@@ -2148,8 +3116,15 @@
       }
 
       /* =======================================================================
-         12. TOOLBAR & BUTTON HANDLERS
+         15. TOOLBAR & BUTTON HANDLERS
          ======================================================================= */
+      function toggleXmasDeco() {
+        game.xmasDecoEnabled = !game.xmasDecoEnabled;
+        localStorage.setItem(CONFIG.STORAGE_KEY_XMAS, String(game.xmasDecoEnabled));
+        updateXmasUI();
+        showToast(game.xmasDecoEnabled ? 'Christmas Deco ON 🎄' : 'Christmas Deco OFF');
+      }
+
       function cycleCameraMode() {
         const idx = CAMERA_MODES.indexOf(game.cameraMode);
         game.cameraMode = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
@@ -2172,6 +3147,7 @@
         }
       }
 
+      btnXmas.addEventListener('click', toggleXmasDeco);
       btnCamera.addEventListener('click', cycleCameraMode);
       btnMute.addEventListener('click', toggleMute);
       document.getElementById('btn-pause').addEventListener('click', togglePause);
@@ -2185,8 +3161,9 @@
       document.getElementById('btn-resume').addEventListener('click', togglePause);
       document.getElementById('btn-pause-restart').addEventListener('click', startGame);
       document.getElementById('btn-restart').addEventListener('click', startGame);
+      document.getElementById('btn-change-player-start').addEventListener('click', openLoginScreen);
+      document.getElementById('btn-change-player-go').addEventListener('click', openLoginScreen);
 
-      // Resize Handler
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
@@ -2194,14 +3171,13 @@
       });
 
       /* =======================================================================
-         13. MAIN ANIMATION LOOP
+         16. MAIN ANIMATION LOOP & INITIALIZATION
          ======================================================================= */
       let lastTime = performance.now();
 
       function animate(now) {
         requestAnimationFrame(animate);
 
-        // Clamp delta time so tab-switching never causes teleportation
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
         game.elapsed += dt;
@@ -2212,17 +3188,22 @@
 
         updateSnakeVisuals(dt);
         updateFoodAnimations();
+        updateChristmasAnimations(dt);
         updateParticles(dt);
         updateCamera(dt);
 
         renderer.render(scene, camera);
       }
 
-      // Initialize everything & start render loop
+      updateXmasUI();
       updateMuteUI();
       updateCameraUI();
+      initFirebaseLeaderboard();
       resetGame();
       syncOverlays();
+      if (game.state === STATE.LOGIN) {
+        setTimeout(() => nameInput.focus(), 120);
+      }
       requestAnimationFrame(animate);
     })();
   </script>
