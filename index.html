@@ -296,6 +296,120 @@
       transform: translate(-50%, -65%) scale(1);
     }
 
+    #toast-message.toast-danger {
+      text-shadow: 0 0 18px var(--neon-red), 0 0 38px rgba(255, 42, 85, 0.85);
+      color: #ffe4e6;
+    }
+
+    #toast-message.toast-shield {
+      text-shadow: 0 0 18px #38bdf8, 0 0 36px rgba(0, 245, 212, 0.85);
+      color: #e0f2fe;
+    }
+
+    #toast-message.toast-warn {
+      text-shadow: 0 0 18px var(--neon-amber), 0 0 34px rgba(255, 123, 0, 0.8);
+      color: #fef3c7;
+    }
+
+    /* Fullscreen red vignette flash when bitten by an enemy viper */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, transparent 48%, rgba(255, 30, 66, 0.58) 100%);
+      transition: opacity 0.14s ease-out;
+    }
+
+    #damage-vignette.active {
+      opacity: 1;
+    }
+
+    /* Enemy warning / immunity / shield status pills */
+    #status-pills {
+      position: fixed;
+      top: 122px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(11, 18, 34, 0.72);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-pill.visible {
+      display: inline-flex;
+    }
+
+    .hud-pill.danger-pill {
+      color: #ff8fa3;
+      border-color: rgba(255, 59, 92, 0.65);
+      background: rgba(88, 12, 30, 0.72);
+      animation: dangerPulse 0.45s infinite alternate;
+    }
+
+    @keyframes dangerPulse {
+      from { transform: scale(0.97); box-shadow: 0 0 10px rgba(255, 59, 92, 0.25); }
+      to { transform: scale(1.03); box-shadow: 0 0 20px rgba(255, 59, 92, 0.65); }
+    }
+
+    .hud-pill.immunity-pill {
+      color: #bae6fd;
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(12, 42, 74, 0.72);
+    }
+
+    .hud-pill.shield-pill {
+      color: #67e8f9;
+      border-color: rgba(0, 245, 212, 0.65);
+      background: rgba(8, 52, 62, 0.74);
+    }
+
+    .mini-bar-track {
+      width: 58px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #00f5d4);
+      transition: width 0.05s linear;
+    }
+
+    .stat-card.danger-pop {
+      transform: scale(1.08);
+      border-color: var(--neon-red);
+      box-shadow: 0 0 18px rgba(255, 59, 92, 0.45);
+    }
+
+    .stat-value.accent-red { color: var(--neon-red); }
+    .stat-card.hidden-card { display: none; }
+
     /* Subtle control hint pill at bottom-left on desktop */
     #controls-hint {
       position: fixed;
@@ -855,6 +969,8 @@
       #btn-camera .btn-label, #btn-xmas .btn-label { display: inline; }
       #controls-hint { display: none; }
       #bonus-banner { top: 104px; }
+      #status-pills { top: 146px; }
+      .hud-pill { font-size: 10px; padding: 4px 10px; }
       .modal-card { padding: 18px 16px 14px; }
       .feature-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       #mobile-dpad {
@@ -875,6 +991,9 @@
   <!-- WebGL Canvas Host -->
   <div id="game-container"></div>
 
+  <!-- Brief crimson vignette flash when bitten by an enemy viper -->
+  <div id="damage-vignette"></div>
+
   <!-- Top Glassmorphism HUD -->
   <header id="hud">
     <div class="hud-stats">
@@ -890,13 +1009,17 @@
         <span class="stat-label">Best</span>
         <span class="stat-value accent-amber" id="val-high">0</span>
       </div>
-      <div class="stat-card glass-panel">
+      <div class="stat-card glass-panel" id="card-length">
         <span class="stat-label">Length</span>
         <span class="stat-value" id="val-length">3</span>
       </div>
       <div class="stat-card glass-panel" id="card-level">
         <span class="stat-label">Level</span>
         <span class="stat-value accent-pink" id="val-level">1</span>
+      </div>
+      <div class="stat-card glass-panel hidden-card" id="card-enemies">
+        <span class="stat-label">Enemies</span>
+        <span class="stat-value accent-red" id="val-enemies">0</span>
       </div>
       <div class="stat-card glass-panel">
         <span class="stat-label">Speed</span>
@@ -940,8 +1063,28 @@
     <span id="bonus-time-text">5.0s</span>
   </div>
 
-  <!-- Floating Level-Up / Bonus Notification -->
+  <!-- Floating Level-Up / Bonus / Damage Notification -->
   <div id="toast-message">LEVEL 2!</div>
+
+  <!-- Live Survival & Threat Status Pills -->
+  <div id="status-pills">
+    <div id="pill-danger" class="hud-pill danger-pill">
+      <span>⚠</span>
+      <span id="danger-text">ENEMY APPROACHING</span>
+    </div>
+    <div id="pill-immunity" class="hud-pill immunity-pill">
+      <span>🛡</span>
+      <span>SAFE</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" id="immunity-bar-fill"></div></div>
+      <span id="immunity-time-text">2.4s</span>
+    </div>
+    <div id="pill-shield" class="hud-pill shield-pill">
+      <span>✦</span>
+      <span>AEGIS</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" id="shield-bar-fill"></div></div>
+      <span id="shield-time-text">6.0s</span>
+    </div>
+  </div>
 
   <!-- Desktop Controls Hint -->
   <div id="controls-hint" class="glass-panel">
@@ -1021,8 +1164,8 @@
           Dodge neon hazard blocks
         </div>
         <div class="feature-item">
-          <strong>3 Camera Views</strong>
-          Follow, Top &amp; Free 3D Orbit
+          <strong>Level 3+ AI Vipers</strong>
+          Escape hunters &amp; grab shields
         </div>
       </div>
 
@@ -1075,11 +1218,11 @@
 
       <div class="gameover-stats">
         <div class="go-stat">
-          <div class="label">Score</div>
+          <div class="label">Final Score</div>
           <div class="val" id="go-score">0</div>
         </div>
         <div class="go-stat">
-          <div class="label">Best</div>
+          <div class="label">Best Score</div>
           <div class="val" id="go-best" style="color: var(--neon-amber)">0</div>
         </div>
         <div class="go-stat">
@@ -1103,7 +1246,7 @@
       </div>
 
       <div class="btn-row">
-        <button class="primary-btn" id="btn-restart">PLAY AGAIN</button>
+        <button class="primary-btn" id="btn-restart">RESTART GAME</button>
         <button class="secondary-btn" id="btn-change-player-go">Change Player</button>
       </div>
 
@@ -1136,6 +1279,20 @@
         BONUS_SPAWN_CHANCE: 0.45,   // Chance to spawn bonus after cooldown
         OBSTACLES_PER_LEVEL: 3,     // Obstacles added each level from Level 2+
         MAX_OBSTACLES: 27,          // Cap obstacles so board stays fair
+        ENEMY_START_LEVEL: 3,       // First level with AI enemy snakes
+        MAX_ENEMIES: 8,             // Balanced cap on a 20x20 arena
+        ENEMY_BITE_DAMAGE: 3,       // Default segments removed per successful bite
+        DAMAGE_POINTS_PER_SEGMENT: 10, // Score deducted per segment bitten off
+        MIN_SNAKE_LENGTH: 3,        // Minimum allowed player length before fatal bite
+        IMMUNITY_DURATION: 2.4,     // Seconds of post-bite immunity to escape
+        ENEMY_RECOVER_DURATION: 2.1,// Seconds enemy retreats after biting player
+        ENEMY_DETECT_RANGE: 9,      // Base Manhattan detection range
+        ENEMY_WARN_RANGE: 3,        // Range to show attack warning telegraph
+        ENEMY_SAFE_SPAWN_DIST: 6,   // Minimum Manhattan dist from player head on spawn
+        SHIELD_DURATION: 6.0,       // Active Aegis Shield immunity duration (sec)
+        SHIELD_PICKUP_LIFE: 11.0,   // How long shield crystal stays on board
+        SHIELD_SPAWN_COOLDOWN: 14.0,// Cooldown between shield spawns (Level 3+)
+        SHIELD_DEFLECT_POINTS: 25,  // Bonus points when shield deflects an enemy
         STORAGE_KEY_HIGH: 'neonViper3D_highScore',
         STORAGE_KEY_MUTE: 'neonViper3D_muted',
         STORAGE_KEY_PLAYER: 'neonViper3D_playerName',
@@ -1443,6 +1600,25 @@
         gameOver() {
           this.playTone(300, 68, 0.42, 'sawtooth', 0.15, 0);
           this.playTone(210, 52, 0.48, 'triangle', 0.14, 0.06);
+        }
+
+        bite() {
+          this.playTone(260, 72, 0.14, 'sawtooth', 0.18, 0);
+          this.playTone(180, 58, 0.18, 'square', 0.11, 0.04);
+        }
+
+        warning() {
+          this.playTone(760, 620, 0.08, 'triangle', 0.07, 0);
+        }
+
+        shieldPickup() {
+          this.playTone(520, 880, 0.1, 'sine', 0.14, 0);
+          this.playTone(780, 1320, 0.16, 'triangle', 0.12, 0.07);
+        }
+
+        shieldDeflect() {
+          this.playTone(920, 420, 0.12, 'triangle', 0.16, 0);
+          this.playTone(1240, 660, 0.14, 'sine', 0.12, 0.03);
         }
       }
 
@@ -2005,6 +2181,20 @@
       tongueMesh.position.set(0, -0.06, 0.56);
       snakeHeadGroup.add(tongueMesh);
 
+      // Protective Aegis Shield bubble (shown when shield power-up or immunity active)
+      const playerShieldBubbleMat = new THREE.MeshBasicMaterial({
+        color: 0x00f5d4,
+        transparent: true,
+        opacity: 0.28,
+        wireframe: true
+      });
+      const playerShieldBubble = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.76, 1),
+        playerShieldBubbleMat
+      );
+      playerShieldBubble.visible = false;
+      snakeHeadGroup.add(playerShieldBubble);
+
       snakeVisualGroup.add(snakeHeadGroup);
 
       const segmentSpheres = [];
@@ -2112,6 +2302,218 @@
       bonusGroup.add(bonusLight);
       bonusGroup.visible = false;
       scene.add(bonusGroup);
+
+      // --- Defensive Aegis Shield Power-Up (Level 3+) ---
+      const shieldGroup = new THREE.Group();
+      const shieldCore = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x00f5d4,
+          emissiveIntensity: 1.5,
+          roughness: 0.12,
+          metalness: 0.65
+        })
+      );
+      shieldGroup.add(shieldCore);
+
+      const shieldHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.036, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 })
+      );
+      shieldHalo.rotation.x = Math.PI / 2;
+      shieldGroup.add(shieldHalo);
+
+      const shieldHalo2 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.024, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.75 })
+      );
+      shieldHalo2.rotation.y = Math.PI / 2;
+      shieldGroup.add(shieldHalo2);
+
+      const shieldLight = new THREE.PointLight(0x38bdf8, 1.6, 6.0, 2);
+      shieldGroup.add(shieldLight);
+      shieldGroup.visible = false;
+      scene.add(shieldGroup);
+
+      // --- AI Enemy Viper System Visuals (Shared Geometries & Pools) ---
+      const enemyContainerGroup = new THREE.Group();
+      scene.add(enemyContainerGroup);
+
+      const enemyHeadGeo = new THREE.SphereGeometry(0.44, 18, 14);
+      const enemyHornGeo = new THREE.ConeGeometry(0.08, 0.28, 6);
+      const enemyEyeGeo = new THREE.SphereGeometry(0.095, 10, 8);
+      const enemyMarkerGeo = new THREE.OctahedronGeometry(0.18, 0);
+      const enemyWarnRingGeo = new THREE.RingGeometry(0.55, 0.72, 24);
+      const enemyVisorGeo = new THREE.BoxGeometry(0.44, 0.08, 0.18);
+
+      const ENEMY_PERSONALITIES = [
+        {
+          id: 'hunter',
+          label: 'HUNTER',
+          headColor: 0xff2a55,
+          bodyColor: 0xff4d6d,
+          tailColor: 0x800f2f,
+          speedMult: 1.0,
+          detectBonus: 1,
+          intelligence: 0.85
+        },
+        {
+          id: 'interceptor',
+          label: 'INTERCEPTOR',
+          headColor: 0xff7b00,
+          bodyColor: 0xffa200,
+          tailColor: 0x9c4221,
+          speedMult: 1.06,
+          detectBonus: 2,
+          intelligence: 0.92
+        },
+        {
+          id: 'stalker',
+          label: 'STALKER',
+          headColor: 0xe01aff,
+          bodyColor: 0xc77dff,
+          tailColor: 0x5a189a,
+          speedMult: 0.95,
+          detectBonus: 2,
+          intelligence: 0.88
+        },
+        {
+          id: 'prowler',
+          label: 'PROWLER',
+          headColor: 0x84cc16,
+          bodyColor: 0xa3e635,
+          tailColor: 0x3f6212,
+          speedMult: 0.92,
+          detectBonus: 0,
+          intelligence: 0.75
+        }
+      ];
+
+      function createEnemyVisualRig(personality) {
+        const root = new THREE.Group();
+
+        const headMat = new THREE.MeshStandardMaterial({
+          color: personality.headColor,
+          emissive: personality.headColor,
+          emissiveIntensity: 0.78,
+          roughness: 0.2,
+          metalness: 0.35
+        });
+        const headGroup = new THREE.Group();
+        const headMesh = new THREE.Mesh(enemyHeadGeo, headMat);
+        headMesh.scale.set(1.06, 0.86, 1.18);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Menacing neon visor & horns to clearly distinguish enemies from player
+        const visorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const visor = new THREE.Mesh(enemyVisorGeo, visorMat);
+        visor.position.set(0, 0.17, 0.32);
+        headGroup.add(visor);
+
+        const hornMat = new THREE.MeshStandardMaterial({
+          color: 0xffd166,
+          emissive: personality.headColor,
+          emissiveIntensity: 0.9,
+          roughness: 0.25
+        });
+        [-1, 1].forEach(side => {
+          const horn = new THREE.Mesh(enemyHornGeo, hornMat);
+          horn.position.set(side * 0.22, 0.34, -0.14);
+          horn.rotation.x = -0.55;
+          horn.rotation.z = side * -0.25;
+          headGroup.add(horn);
+
+          const eye = new THREE.Mesh(
+            enemyEyeGeo,
+            new THREE.MeshBasicMaterial({ color: 0xffea00 })
+          );
+          eye.position.set(side * 0.24, 0.14, 0.34);
+          headGroup.add(eye);
+        });
+
+        // Floating identification diamond marker above head
+        const markerMat = new THREE.MeshBasicMaterial({
+          color: personality.headColor,
+          transparent: true,
+          opacity: 0.92
+        });
+        const marker = new THREE.Mesh(enemyMarkerGeo, markerMat);
+        marker.position.set(0, 1.05, 0);
+        headGroup.add(marker);
+
+        // Pulsing ground warning ring around enemy head
+        const warnRingMat = new THREE.MeshBasicMaterial({
+          color: personality.headColor,
+          transparent: true,
+          opacity: 0.32,
+          side: THREE.DoubleSide
+        });
+        const warnRing = new THREE.Mesh(enemyWarnRingGeo, warnRingMat);
+        warnRing.rotation.x = -Math.PI / 2;
+        warnRing.position.set(0, -0.34, 0);
+        headGroup.add(warnRing);
+
+        root.add(headGroup);
+        enemyContainerGroup.add(root);
+
+        return {
+          root,
+          headGroup,
+          headMat,
+          visorMat,
+          marker,
+          markerMat,
+          warnRing,
+          warnRingMat,
+          spheres: [],
+          bridges: [],
+          colorStart: new THREE.Color(personality.bodyColor),
+          colorEnd: new THREE.Color(personality.tailColor)
+        };
+      }
+
+      function ensureEnemySegmentPool(rig, count) {
+        while (rig.spheres.length < count) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: rig.colorStart,
+            emissive: rig.colorStart,
+            emissiveIntensity: 0.55,
+            roughness: 0.32,
+            metalness: 0.3
+          });
+          const s = new THREE.Mesh(sphereUnitGeo, mat);
+          s.castShadow = true;
+          s.visible = false;
+          rig.root.add(s);
+          rig.spheres.push(s);
+        }
+        while (rig.bridges.length < count) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: rig.colorStart,
+            emissive: rig.colorStart,
+            emissiveIntensity: 0.45,
+            roughness: 0.35,
+            metalness: 0.3
+          });
+          const b = new THREE.Mesh(cylUnitGeo, mat);
+          b.visible = false;
+          rig.root.add(b);
+          rig.bridges.push(b);
+        }
+      }
+
+      function disposeEnemyRig(rig) {
+        if (!rig) return;
+        enemyContainerGroup.remove(rig.root);
+        rig.spheres.forEach(s => s.material.dispose());
+        rig.bridges.forEach(b => b.material.dispose());
+        rig.headMat.dispose();
+        rig.visorMat.dispose();
+        rig.markerMat.dispose();
+        rig.warnRingMat.dispose();
+      }
 
       // --- Obstacles Group (Level 2+) ---
       const obstacleGroup = new THREE.Group();
@@ -2245,6 +2647,17 @@
         foodsSinceBonus: 0,
 
         obstacles: [],
+        enemies: [],
+        nextEnemyId: 1,
+        immunityTimer: 0,
+        shieldTimer: 0,
+        shieldPickup: null,
+        shieldPickupTimer: 0,
+        shieldSpawnTimer: CONFIG.SHIELD_SPAWN_COOLDOWN,
+        damageFlashTimer: 0,
+        enemyWarnActive: false,
+        lastWarnSoundTime: 0,
+
         score: 0,
         highScore: parseInt(localStorage.getItem(CONFIG.STORAGE_KEY_HIGH) || '0', 10),
         level: 1,
@@ -2262,12 +2675,19 @@
         elapsed: 0
       };
 
-      function getOccupiedSet({ includeFood = true, includeBonus = true } = {}) {
+      function getOccupiedSet({ includeFood = true, includeBonus = true, includeEnemies = true, includeShield = true } = {}) {
         const set = new Set();
         for (const seg of game.snake) set.add(cellKey(seg.x, seg.z));
         for (const obs of game.obstacles) set.add(cellKey(obs.x, obs.z));
+        if (includeEnemies && game.enemies) {
+          for (const enemy of game.enemies) {
+            for (const seg of enemy.segments) set.add(cellKey(seg.x, seg.z));
+            if (enemy.nextCell) set.add(cellKey(enemy.nextCell.x, enemy.nextCell.z));
+          }
+        }
         if (includeFood && game.food) set.add(cellKey(game.food.x, game.food.z));
         if (includeBonus && game.bonusFood) set.add(cellKey(game.bonusFood.x, game.bonusFood.z));
+        if (includeShield && game.shieldPickup) set.add(cellKey(game.shieldPickup.x, game.shieldPickup.z));
         return set;
       }
 
@@ -2310,6 +2730,493 @@
         game.bonusTimer = 0;
         bonusGroup.visible = false;
         updateBonusBanner();
+      }
+
+      /* =======================================================================
+         9B. ADVANCED ENEMY SNAKE AI & SURVIVAL SYSTEM (LEVEL 3+)
+         ======================================================================= */
+      const CARDINAL_DIRS = [
+        { x: 1, z: 0 },
+        { x: -1, z: 0 },
+        { x: 0, z: 1 },
+        { x: 0, z: -1 }
+      ];
+
+      function getTargetEnemyCountForLevel(level) {
+        if (level < CONFIG.ENEMY_START_LEVEL) return 0;
+        // L3: 2, L4: 3, L5: 4, L6: 5, L7: 6, L8: 7, L9+: 8
+        return Math.min(CONFIG.MAX_ENEMIES, level - 1);
+      }
+
+      function getEnemySpeedForLevel(level, personality) {
+        // Balanced curve: noticeable threat while always escapable
+        const baseFactor = Math.min(1.08, 0.72 + Math.max(0, level - CONFIG.ENEMY_START_LEVEL) * 0.075);
+        return CONFIG.BASE_SPEED * baseFactor * personality.speedMult;
+      }
+
+      function spawnShieldPickup() {
+        if (game.shieldPickup || game.level < CONFIG.ENEMY_START_LEVEL) return;
+        const occupied = getOccupiedSet({ includeFood: true, includeBonus: true, includeEnemies: true, includeShield: false });
+        const free = getFreeCells(occupied);
+        if (free.length === 0) return;
+        game.shieldPickup = free[Math.floor(Math.random() * free.length)];
+        game.shieldPickupTimer = CONFIG.SHIELD_PICKUP_LIFE;
+        const wp = gridToWorld(game.shieldPickup.x, game.shieldPickup.z, 0.58);
+        shieldGroup.position.set(wp.x, wp.y, wp.z);
+        shieldGroup.visible = true;
+        spawnParticles(wp, 0x38bdf8, 18, 1.0);
+      }
+
+      function clearShieldPickup() {
+        game.shieldPickup = null;
+        game.shieldPickupTimer = 0;
+        shieldGroup.visible = false;
+      }
+
+      function clearEnemies() {
+        for (let i = 0; i < game.enemies.length; i++) {
+          disposeEnemyRig(game.enemies[i].rig);
+        }
+        game.enemies = [];
+        game.enemyWarnActive = false;
+      }
+
+      function isCellBlockedForEnemySpawn(x, z, occupied) {
+        if (x < 0 || x >= CONFIG.GRID_SIZE || z < 0 || z >= CONFIG.GRID_SIZE) return true;
+        if (occupied.has(cellKey(x, z))) return true;
+        for (let i = 0; i < game.snake.length; i++) {
+          const d = Math.abs(x - game.snake[i].x) + Math.abs(z - game.snake[i].z);
+          if (i === 0 && d < CONFIG.ENEMY_SAFE_SPAWN_DIST) return true;
+          if (d < 3) return true;
+        }
+        return false;
+      }
+
+      function findSafeEnemySpawn(desiredLength) {
+        const occupied = getOccupiedSet({ includeFood: true, includeBonus: true, includeEnemies: true, includeShield: true });
+        const headCandidates = [];
+
+        for (let x = 1; x < CONFIG.GRID_SIZE - 1; x++) {
+          for (let z = 1; z < CONFIG.GRID_SIZE - 1; z++) {
+            if (!isCellBlockedForEnemySpawn(x, z, occupied)) {
+              headCandidates.push({ x, z });
+            }
+          }
+        }
+
+        // Shuffle candidates for fair varied spawns
+        for (let i = headCandidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = headCandidates[i];
+          headCandidates[i] = headCandidates[j];
+          headCandidates[j] = tmp;
+        }
+
+        for (let c = 0; c < headCandidates.length; c++) {
+          const head = headCandidates[c];
+          const dirs = CARDINAL_DIRS.slice().sort(() => Math.random() - 0.5);
+          for (let dIdx = 0; dIdx < dirs.length; dIdx++) {
+            const forward = dirs[dIdx];
+            const segs = [{ x: head.x, z: head.z }];
+            let valid = true;
+            for (let k = 1; k < desiredLength; k++) {
+              const bx = head.x - forward.x * k;
+              const bz = head.z - forward.z * k;
+              if (bx < 0 || bx >= CONFIG.GRID_SIZE || bz < 0 || bz >= CONFIG.GRID_SIZE) {
+                valid = false;
+                break;
+              }
+              if (occupied.has(cellKey(bx, bz))) {
+                valid = false;
+                break;
+              }
+              segs.push({ x: bx, z: bz });
+            }
+            // Ensure head has a valid first step forward
+            const nx = head.x + forward.x;
+            const nz = head.z + forward.z;
+            if (valid && nx >= 0 && nx < CONFIG.GRID_SIZE && nz >= 0 && nz < CONFIG.GRID_SIZE && !occupied.has(cellKey(nx, nz))) {
+              return { segments: segs, dir: { x: forward.x, z: forward.z }, nextCell: { x: nx, z: nz } };
+            }
+          }
+        }
+        return null;
+      }
+
+      function spawnEnemy(personalityIdx) {
+        const personality = ENEMY_PERSONALITIES[personalityIdx % ENEMY_PERSONALITIES.length];
+        const segLen = Math.min(6, 4 + (game.level >= 6 ? 1 : 0));
+        const spawnData = findSafeEnemySpawn(segLen);
+        if (!spawnData) return null;
+
+        const rig = createEnemyVisualRig(personality);
+        const enemy = {
+          id: game.nextEnemyId++,
+          personality,
+          segments: spawnData.segments,
+          dir: spawnData.dir,
+          nextCell: spawnData.nextCell,
+          moveProgress: 0,
+          smoothAngle: Math.atan2(spawnData.dir.x, spawnData.dir.z),
+          speed: getEnemySpeedForLevel(game.level, personality),
+          state: 'patrol', // 'patrol' | 'chase' | 'warn' | 'recover'
+          recoverTimer: 0,
+          biteFlashTimer: 0,
+          spawnPopTimer: 0.65,
+          patrolTarget: {
+            x: Math.floor(Math.random() * (CONFIG.GRID_SIZE - 2)) + 1,
+            z: Math.floor(Math.random() * (CONFIG.GRID_SIZE - 2)) + 1
+          },
+          patrolTimer: 3.0 + Math.random() * 2.5,
+          headWorldPos: gridToWorld(spawnData.segments[0].x, spawnData.segments[0].z, 0.42),
+          rig
+        };
+
+        game.enemies.push(enemy);
+        spawnParticles(enemy.headWorldPos, personality.headColor, 20, 1.15);
+        return enemy;
+      }
+
+      function syncEnemiesForLevel() {
+        const target = getTargetEnemyCountForLevel(game.level);
+        if (target === 0) return;
+
+        // Upgrade speed of existing enemies smoothly
+        for (let i = 0; i < game.enemies.length; i++) {
+          const e = game.enemies[i];
+          e.speed = getEnemySpeedForLevel(game.level, e.personality);
+        }
+
+        const prevCount = game.enemies.length;
+        let spawned = 0;
+        while (game.enemies.length < target) {
+          // Unlock smarter personalities progressively:
+          // L3: Hunter + Prowler, L4: +Interceptor, L5+: +Stalker & cycle
+          let pIdx = game.enemies.length % ENEMY_PERSONALITIES.length;
+          if (game.level === 3) pIdx = game.enemies.length === 0 ? 0 : 3;
+          else if (game.level === 4 && game.enemies.length === 2) pIdx = 1;
+          else if (game.level === 5 && game.enemies.length === 3) pIdx = 2;
+
+          const created = spawnEnemy(pIdx);
+          if (!created) break;
+          spawned++;
+        }
+
+        if (spawned > 0) {
+          if (prevCount === 0) {
+            showToast(`⚠ ${spawned} ENEMY VIPERS!`, 'toast-warn');
+          } else {
+            showToast(`+${spawned} ENEMY VIPER!`, 'toast-warn');
+          }
+          soundFX.warning();
+        }
+        updateHUD();
+      }
+
+      function isBlockedForEnemyStep(gx, gz, enemy, avoidPlayer) {
+        if (gx < 0 || gx >= CONFIG.GRID_SIZE || gz < 0 || gz >= CONFIG.GRID_SIZE) return true;
+        for (let i = 0; i < game.obstacles.length; i++) {
+          if (game.obstacles[i].x === gx && game.obstacles[i].z === gz) return true;
+        }
+        // Avoid own body except tail tip which will move away
+        for (let i = 0; i < enemy.segments.length - 1; i++) {
+          if (enemy.segments[i].x === gx && enemy.segments[i].z === gz) return true;
+        }
+        // Avoid other enemy bodies
+        for (let j = 0; j < game.enemies.length; j++) {
+          const other = game.enemies[j];
+          if (other.id === enemy.id) continue;
+          for (let k = 0; k < other.segments.length; k++) {
+            if (other.segments[k].x === gx && other.segments[k].z === gz) return true;
+          }
+        }
+        if (avoidPlayer) {
+          for (let p = 0; p < game.snake.length; p++) {
+            if (game.snake[p].x === gx && game.snake[p].z === gz) return true;
+          }
+        }
+        return false;
+      }
+
+      function countOpenNeighbors(gx, gz, enemy) {
+        let open = 0;
+        for (let i = 0; i < 4; i++) {
+          const nx = gx + CARDINAL_DIRS[i].x;
+          const nz = gz + CARDINAL_DIRS[i].z;
+          if (!isBlockedForEnemyStep(nx, nz, enemy, false)) open++;
+        }
+        return open;
+      }
+
+      function getClosestPlayerDist(gx, gz) {
+        let minDist = Infinity;
+        let closestSeg = game.snake[0];
+        for (let i = 0; i < game.snake.length; i++) {
+          const d = Math.abs(gx - game.snake[i].x) + Math.abs(gz - game.snake[i].z);
+          if (d < minDist) {
+            minDist = d;
+            closestSeg = game.snake[i];
+          }
+        }
+        return { dist: minDist, seg: closestSeg };
+      }
+
+      function chooseEnemyDirection(enemy) {
+        const head = enemy.segments[0];
+        const pHead = game.snake[0];
+        const nearest = getClosestPlayerDist(head.x, head.z);
+
+        const detectRange = CONFIG.ENEMY_DETECT_RANGE + enemy.personality.detectBonus + Math.min(5, Math.max(0, game.level - 3));
+
+        // Update AI State
+        if (enemy.recoverTimer > 0) {
+          enemy.state = 'recover';
+        } else if (nearest.dist <= CONFIG.ENEMY_WARN_RANGE) {
+          enemy.state = 'warn';
+        } else if (nearest.dist <= detectRange || game.level >= 6) {
+          enemy.state = 'chase';
+        } else {
+          enemy.state = 'patrol';
+        }
+
+        // Determine AI target cell
+        let targetX = pHead.x;
+        let targetZ = pHead.z;
+
+        if (enemy.state === 'recover') {
+          // Pick corner furthest from player head
+          targetX = pHead.x < CONFIG.GRID_SIZE / 2 ? CONFIG.GRID_SIZE - 2 : 1;
+          targetZ = pHead.z < CONFIG.GRID_SIZE / 2 ? CONFIG.GRID_SIZE - 2 : 1;
+        } else if (enemy.state === 'patrol') {
+          enemy.patrolTimer -= 1;
+          const distPatrol = Math.abs(head.x - enemy.patrolTarget.x) + Math.abs(head.z - enemy.patrolTarget.z);
+          if (enemy.patrolTimer <= 0 || distPatrol <= 2) {
+            enemy.patrolTarget.x = Math.floor(Math.random() * (CONFIG.GRID_SIZE - 4)) + 2;
+            enemy.patrolTarget.z = Math.floor(Math.random() * (CONFIG.GRID_SIZE - 4)) + 2;
+            enemy.patrolTimer = 4 + Math.floor(Math.random() * 4);
+          }
+          targetX = enemy.patrolTarget.x;
+          targetZ = enemy.patrolTarget.z;
+        } else {
+          // Active chase/warn targeting by personality
+          const pId = enemy.personality.id;
+          if (pId === 'interceptor' && nearest.dist > 2) {
+            const lead = game.level >= 5 ? 3 : 2;
+            targetX = Math.max(0, Math.min(CONFIG.GRID_SIZE - 1, pHead.x + game.dir.x * lead));
+            targetZ = Math.max(0, Math.min(CONFIG.GRID_SIZE - 1, pHead.z + game.dir.z * lead));
+          } else if (pId === 'stalker' && game.snake.length > 3) {
+            const idx = Math.min(game.snake.length - 1, Math.floor(game.snake.length * 0.6));
+            targetX = game.snake[idx].x;
+            targetZ = game.snake[idx].z;
+          } else if (pId === 'prowler') {
+            targetX = nearest.seg.x;
+            targetZ = nearest.seg.z;
+          } else {
+            // Hunter: targets player head or nearest body segment when very close
+            if (nearest.dist <= 2) {
+              targetX = nearest.seg.x;
+              targetZ = nearest.seg.z;
+            } else {
+              targetX = pHead.x;
+              targetZ = pHead.z;
+            }
+          }
+        }
+
+        const avoidPlayer = enemy.state === 'recover';
+        const candidates = [];
+        for (let i = 0; i < 4; i++) {
+          const d = CARDINAL_DIRS[i];
+          if (d.x === -enemy.dir.x && d.z === -enemy.dir.z) continue; // No 180° reverse
+          const nx = head.x + d.x;
+          const nz = head.z + d.z;
+          if (isBlockedForEnemyStep(nx, nz, enemy, avoidPlayer)) continue;
+
+          const manhattan = Math.abs(nx - targetX) + Math.abs(nz - targetZ);
+          const openSpace = countOpenNeighbors(nx, nz, enemy);
+          let score = -manhattan * 3.0 + openSpace * 2.1;
+
+          // Level 5+ slightly smarter wall-hugging avoidance when chasing
+          if (game.level >= 5 && (nx === 0 || nx === CONFIG.GRID_SIZE - 1 || nz === 0 || nz === CONFIG.GRID_SIZE - 1)) {
+            score -= 0.7;
+          }
+          // Slight preference for continuing straight when tied
+          if (d.x === enemy.dir.x && d.z === enemy.dir.z) {
+            score += 0.45;
+          }
+          // Personality intelligence adds slight organic jitter
+          const jitter = (1 - enemy.personality.intelligence) * 4.0;
+          score += (Math.random() - 0.5) * jitter;
+
+          candidates.push({ dir: d, nextCell: { x: nx, z: nz }, score });
+        }
+
+        // Fallback if boxed in while avoiding player
+        if (candidates.length === 0) {
+          for (let i = 0; i < 4; i++) {
+            const d = CARDINAL_DIRS[i];
+            if (d.x === -enemy.dir.x && d.z === -enemy.dir.z) continue;
+            const nx = head.x + d.x;
+            const nz = head.z + d.z;
+            if (!isBlockedForEnemyStep(nx, nz, enemy, false)) {
+              candidates.push({ dir: d, nextCell: { x: nx, z: nz }, score: 0 });
+            }
+          }
+        }
+
+        if (candidates.length === 0) {
+          // Last resort: reverse if completely trapped
+          const rev = { x: -enemy.dir.x, z: -enemy.dir.z };
+          const rx = head.x + rev.x;
+          const rz = head.z + rev.z;
+          if (rx >= 0 && rx < CONFIG.GRID_SIZE && rz >= 0 && rz < CONFIG.GRID_SIZE) {
+            enemy.dir = rev;
+            enemy.nextCell = { x: rx, z: rz };
+            return;
+          }
+          enemy.nextCell = { x: head.x, z: head.z };
+          return;
+        }
+
+        candidates.sort((a, b) => b.score - a.score);
+        enemy.dir = candidates[0].dir;
+        enemy.nextCell = candidates[0].nextCell;
+      }
+
+      function applyEnemyBite(enemy, hitCell) {
+        const hitWorld = hitCell ? gridToWorld(hitCell.x, hitCell.z, 0.45) : game.headWorldPos.clone();
+
+        // Active Aegis Shield deflects the enemy!
+        if (game.shieldTimer > 0) {
+          game.score += CONFIG.SHIELD_DEFLECT_POINTS;
+          if (game.score > game.highScore) {
+            game.highScore = game.score;
+            localStorage.setItem(CONFIG.STORAGE_KEY_HIGH, String(game.highScore));
+          }
+          enemy.state = 'recover';
+          enemy.recoverTimer = CONFIG.ENEMY_RECOVER_DURATION + 0.8;
+          enemy.biteFlashTimer = 0.45;
+          game.shakeTimer = Math.max(game.shakeTimer, 0.16);
+          soundFX.shieldDeflect();
+          spawnParticles(hitWorld, 0x38bdf8, 22, 1.3);
+          showToast(`DEFLECTED! +${CONFIG.SHIELD_DEFLECT_POINTS}`, 'toast-shield');
+          popStatCard(elCardScore);
+          updateHUD();
+          return false;
+        }
+
+        // Temporary post-bite immunity protects the player while escaping
+        if (game.immunityTimer > 0) {
+          enemy.state = 'recover';
+          enemy.recoverTimer = 1.0;
+          return false;
+        }
+
+        // Fatal attack if player is ALREADY at minimum allowed length
+        if (game.snake.length <= CONFIG.MIN_SNAKE_LENGTH) {
+          game.damageFlashTimer = 0.55;
+          soundFX.bite();
+          spawnParticles(hitWorld, 0xff2a55, 34, 1.45);
+          triggerGameOver('Devoured by Enemy Viper');
+          return true;
+        }
+
+        // Non-fatal realistic body bite: remove up to ENEMY_BITE_DAMAGE segments from tail
+        const maxRemovable = game.snake.length - CONFIG.MIN_SNAKE_LENGTH;
+        const segmentsLost = Math.min(CONFIG.ENEMY_BITE_DAMAGE, maxRemovable);
+
+        for (let i = 0; i < segmentsLost; i++) {
+          const removedSeg = game.snake.pop();
+          if (removedSeg) {
+            spawnParticles(gridToWorld(removedSeg.x, removedSeg.z, 0.42), 0xff2a55, 10, 1.15);
+          }
+        }
+
+        const scoreLoss = Math.min(game.score, segmentsLost * CONFIG.DAMAGE_POINTS_PER_SEGMENT);
+        game.score = Math.max(0, game.score - scoreLoss);
+
+        game.immunityTimer = CONFIG.IMMUNITY_DURATION;
+        game.damageFlashTimer = 0.42;
+        game.shakeTimer = Math.max(game.shakeTimer, 0.32);
+
+        enemy.state = 'recover';
+        enemy.recoverTimer = CONFIG.ENEMY_RECOVER_DURATION;
+        enemy.biteFlashTimer = 0.5;
+
+        soundFX.bite();
+        spawnParticles(hitWorld, 0xff7b00, 18, 1.25);
+
+        const lossMsg = scoreLoss > 0
+          ? `BITTEN! -${segmentsLost} SEG • -${scoreLoss} PTS`
+          : `BITTEN! -${segmentsLost} SEGMENTS`;
+        showToast(lossMsg, 'toast-danger');
+        popStatCard(elCardLength, true);
+        if (scoreLoss > 0) popStatCard(elCardScore, true);
+        updateHUD();
+        updateSurvivalUI();
+        return false;
+      }
+
+      function checkEnemyHitsPlayer(enemy) {
+        const eh = enemy.segments[0];
+        for (let i = 0; i < game.snake.length; i++) {
+          if (game.snake[i].x === eh.x && game.snake[i].z === eh.z) {
+            return applyEnemyBite(enemy, game.snake[i]);
+          }
+        }
+        return false;
+      }
+
+      function checkPlayerHeadHitsAnyEnemy(gx, gz) {
+        for (let j = 0; j < game.enemies.length; j++) {
+          const enemy = game.enemies[j];
+          for (let k = 0; k < enemy.segments.length; k++) {
+            if (enemy.segments[k].x === gx && enemy.segments[k].z === gz) {
+              return applyEnemyBite(enemy, { x: gx, z: gz });
+            }
+          }
+        }
+        return false;
+      }
+
+      function updateEnemiesSimulation(dt) {
+        if (game.enemies.length === 0) {
+          game.enemyWarnActive = false;
+          return;
+        }
+
+        let anyWarning = false;
+
+        for (let i = 0; i < game.enemies.length; i++) {
+          const enemy = game.enemies[i];
+          if (enemy.recoverTimer > 0) enemy.recoverTimer = Math.max(0, enemy.recoverTimer - dt);
+          if (enemy.biteFlashTimer > 0) enemy.biteFlashTimer = Math.max(0, enemy.biteFlashTimer - dt);
+          if (enemy.spawnPopTimer > 0) enemy.spawnPopTimer = Math.max(0, enemy.spawnPopTimer - dt);
+
+          enemy.moveProgress += enemy.speed * dt;
+          while (enemy.moveProgress >= 1.0) {
+            enemy.moveProgress -= 1.0;
+
+            enemy.segments.unshift({ x: enemy.nextCell.x, z: enemy.nextCell.z });
+            enemy.segments.pop();
+
+            // Check bite collision right after enemy advances
+            const fatal = checkEnemyHitsPlayer(enemy);
+            if (fatal) return;
+
+            chooseEnemyDirection(enemy);
+          }
+
+          if (enemy.state === 'warn' && enemy.recoverTimer <= 0) {
+            anyWarning = true;
+          }
+        }
+
+        if (anyWarning && !game.enemyWarnActive && game.elapsed - game.lastWarnSoundTime > 2.2) {
+          soundFX.warning();
+          game.lastWarnSoundTime = game.elapsed;
+        }
+        game.enemyWarnActive = anyWarning;
       }
 
       function spawnObstacles(countToAdd) {
@@ -2397,9 +3304,21 @@
       const elHigh = document.getElementById('val-high');
       const elLength = document.getElementById('val-length');
       const elLevel = document.getElementById('val-level');
+      const elEnemies = document.getElementById('val-enemies');
       const elSpeed = document.getElementById('val-speed');
       const elCardScore = document.getElementById('card-score');
+      const elCardLength = document.getElementById('card-length');
       const elCardLevel = document.getElementById('card-level');
+      const elCardEnemies = document.getElementById('card-enemies');
+
+      const elDamageVignette = document.getElementById('damage-vignette');
+      const elPillDanger = document.getElementById('pill-danger');
+      const elPillImmunity = document.getElementById('pill-immunity');
+      const elImmunityFill = document.getElementById('immunity-bar-fill');
+      const elImmunityTime = document.getElementById('immunity-time-text');
+      const elPillShield = document.getElementById('pill-shield');
+      const elShieldFill = document.getElementById('shield-bar-fill');
+      const elShieldTime = document.getElementById('shield-time-text');
 
       const elBonusBanner = document.getElementById('bonus-banner');
       const elBonusBarFill = document.getElementById('bonus-bar-fill');
@@ -2429,16 +3348,20 @@
 
       let toastTimeout = null;
 
-      function showToast(text) {
+      function showToast(text, variant = '') {
         elToast.textContent = text;
+        elToast.classList.remove('toast-danger', 'toast-shield', 'toast-warn');
+        if (variant) elToast.classList.add(variant);
         elToast.classList.add('show');
         clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => elToast.classList.remove('show'), 1400);
+        toastTimeout = setTimeout(() => elToast.classList.remove('show'), 1450);
       }
 
-      function popStatCard(card) {
-        card.classList.add('pop');
-        setTimeout(() => card.classList.remove('pop'), 220);
+      function popStatCard(card, isDanger = false) {
+        if (!card) return;
+        const cls = isDanger ? 'danger-pop' : 'pop';
+        card.classList.add(cls);
+        setTimeout(() => card.classList.remove(cls), 260);
       }
 
       function updateHUD() {
@@ -2449,8 +3372,40 @@
         elHigh.textContent = Math.max(game.highScore, leaderboardState.globalTopScore);
         elLength.textContent = game.snake.length;
         elLevel.textContent = game.level;
+        const enemyCount = game.enemies.length;
+        elEnemies.textContent = enemyCount;
+        elCardEnemies.classList.toggle('hidden-card', enemyCount === 0 && game.level < CONFIG.ENEMY_START_LEVEL);
         const speedMult = (game.speed / CONFIG.BASE_SPEED).toFixed(1);
         elSpeed.textContent = `${speedMult}x`;
+      }
+
+      function updateSurvivalUI() {
+        // Damage vignette flash
+        elDamageVignette.classList.toggle('active', game.state === STATE.PLAYING && game.damageFlashTimer > 0);
+
+        // Danger warning pill
+        const showDanger = game.state === STATE.PLAYING && game.enemyWarnActive && game.shieldTimer <= 0 && game.immunityTimer <= 0;
+        elPillDanger.classList.toggle('visible', showDanger);
+
+        // Post-bite immunity bar
+        if (game.state === STATE.PLAYING && game.immunityTimer > 0 && game.shieldTimer <= 0) {
+          elPillImmunity.classList.add('visible');
+          const pct = Math.max(0, Math.min(100, (game.immunityTimer / CONFIG.IMMUNITY_DURATION) * 100));
+          elImmunityFill.style.width = `${pct}%`;
+          elImmunityTime.textContent = `${game.immunityTimer.toFixed(1)}s`;
+        } else {
+          elPillImmunity.classList.remove('visible');
+        }
+
+        // Active Aegis Shield bar
+        if (game.state === STATE.PLAYING && game.shieldTimer > 0) {
+          elPillShield.classList.add('visible');
+          const pct = Math.max(0, Math.min(100, (game.shieldTimer / CONFIG.SHIELD_DURATION) * 100));
+          elShieldFill.style.width = `${pct}%`;
+          elShieldTime.textContent = `${game.shieldTimer.toFixed(1)}s`;
+        } else {
+          elPillShield.classList.remove('visible');
+        }
       }
 
       function updateBonusBanner() {
@@ -2551,7 +3506,15 @@
 
         game.obstacles = [];
         rebuildObstacleMeshes([]);
+        clearEnemies();
         clearBonusFood();
+        clearShieldPickup();
+
+        game.immunityTimer = 0;
+        game.shieldTimer = 0;
+        game.shieldSpawnTimer = CONFIG.SHIELD_SPAWN_COOLDOWN;
+        game.damageFlashTimer = 0;
+        game.enemyWarnActive = false;
 
         game.score = 0;
         game.level = 1;
@@ -2564,6 +3527,7 @@
         spawnNormalFood();
         computeNextStepPlan();
         updateHUD();
+        updateSurvivalUI();
         updateSnakeVisuals(0);
       }
 
@@ -2581,10 +3545,12 @@
       function togglePause() {
         if (game.state === STATE.PLAYING) {
           game.state = STATE.PAUSED;
+          updateSurvivalUI();
           syncOverlays();
         } else if (game.state === STATE.PAUSED) {
           soundFX.ensureContext();
           game.state = STATE.PLAYING;
+          updateSurvivalUI();
           syncOverlays();
         }
       }
@@ -2592,6 +3558,9 @@
       function triggerGameOver(reasonText) {
         game.state = STATE.GAMEOVER;
         game.shakeTimer = 0.42;
+        game.damageFlashTimer = 0;
+        game.enemyWarnActive = false;
+        updateSurvivalUI();
         soundFX.gameOver();
         spawnParticles(game.headWorldPos, 0xff2a55, 36, 1.35);
 
@@ -2651,6 +3620,9 @@
             if (game.level >= 2) {
               spawnObstacles(CONFIG.OBSTACLES_PER_LEVEL);
             }
+            if (game.level >= CONFIG.ENEMY_START_LEVEL) {
+              syncEnemiesForLevel();
+            }
           }
 
           spawnNormalFood();
@@ -2675,6 +3647,11 @@
       }
 
       function updateGameSimulation(dt) {
+        // Survival & visual timers
+        if (game.immunityTimer > 0) game.immunityTimer = Math.max(0, game.immunityTimer - dt);
+        if (game.shieldTimer > 0) game.shieldTimer = Math.max(0, game.shieldTimer - dt);
+        if (game.damageFlashTimer > 0) game.damageFlashTimer = Math.max(0, game.damageFlashTimer - dt);
+
         if (game.bonusFood) {
           game.bonusTimer -= dt;
           if (game.bonusTimer <= 0) {
@@ -2683,6 +3660,25 @@
             updateBonusBanner();
           }
         }
+
+        // Shield power-up lifecycle (Level 3+)
+        if (game.shieldPickup) {
+          game.shieldPickupTimer -= dt;
+          if (game.shieldPickupTimer <= 0) {
+            clearShieldPickup();
+            game.shieldSpawnTimer = CONFIG.SHIELD_SPAWN_COOLDOWN;
+          }
+        } else if (game.level >= CONFIG.ENEMY_START_LEVEL && game.shieldTimer <= 0) {
+          game.shieldSpawnTimer -= dt;
+          if (game.shieldSpawnTimer <= 0) {
+            spawnShieldPickup();
+            game.shieldSpawnTimer = CONFIG.SHIELD_SPAWN_COOLDOWN;
+          }
+        }
+
+        // Advance AI Enemy Snakes
+        updateEnemiesSimulation(dt);
+        if (game.state !== STATE.PLAYING) return;
 
         game.moveProgress += game.speed * dt;
 
@@ -2710,12 +3706,26 @@
 
           const ateNormal = game.food && game.nextCell.x === game.food.x && game.nextCell.z === game.food.z;
           const ateBonus = game.bonusFood && game.nextCell.x === game.bonusFood.x && game.nextCell.z === game.bonusFood.z;
+          const ateShield = game.shieldPickup && game.nextCell.x === game.shieldPickup.x && game.nextCell.z === game.shieldPickup.z;
 
           game.snake.unshift({ x: game.nextCell.x, z: game.nextCell.z });
           if (!ateNormal && !ateBonus) {
             game.snake.pop();
           }
 
+          // Check player head colliding with any enemy snake
+          if (game.enemies.length > 0) {
+            const fatal = checkPlayerHeadHitsAnyEnemy(game.nextCell.x, game.nextCell.z);
+            if (fatal || game.state !== STATE.PLAYING) return;
+          }
+
+          if (ateShield) {
+            game.shieldTimer = CONFIG.SHIELD_DURATION;
+            soundFX.shieldPickup();
+            spawnParticles(shieldGroup.position, 0x38bdf8, 28, 1.3);
+            showToast('AEGIS SHIELD ACTIVE!', 'toast-shield');
+            clearShieldPickup();
+          }
           if (ateNormal) handleFoodEaten(false);
           if (ateBonus) handleFoodEaten(true);
 
@@ -2732,6 +3742,8 @@
             }
           }
         }
+
+        updateSurvivalUI();
       }
 
       /* =======================================================================
@@ -2782,6 +3794,21 @@
         const flick = Math.sin(game.elapsed * 9) > 0.55 ? 1.15 : 0.45;
         tongueMesh.scale.z = flick;
 
+        // Protective bubble & immunity pulse feedback
+        const hasShield = game.shieldTimer > 0;
+        const hasImmunity = game.immunityTimer > 0;
+        playerShieldBubble.visible = hasShield || hasImmunity;
+        if (playerShieldBubble.visible) {
+          playerShieldBubble.rotation.y = game.elapsed * 2.4;
+          playerShieldBubble.rotation.x = game.elapsed * 1.1;
+          playerShieldBubbleMat.color.setHex(hasShield ? 0x00f5d4 : 0xbae6fd);
+          playerShieldBubbleMat.opacity = hasShield
+            ? 0.34 + Math.sin(game.elapsed * 8) * 0.1
+            : 0.18 + Math.sin(game.elapsed * 16) * 0.12;
+        }
+        const immunityPulse = hasImmunity && !hasShield ? (Math.sin(game.elapsed * 22) > 0 ? 1.35 : 0.5) : 0.75;
+        headMat.emissiveIntensity = immunityPulse;
+
         snakeHeadLight.position.set(positions[0].x, 1.35, positions[0].z);
 
         for (let i = 0; i < segmentSpheres.length; i++) {
@@ -2825,6 +3852,129 @@
         }
       }
 
+      const tempEnemyColor = new THREE.Color();
+      const tempEnemyPositions = [];
+      const tempEnemyRadii = [];
+
+      function updateEnemyVisuals(dt) {
+        const list = game.enemies;
+        for (let eIdx = 0; eIdx < list.length; eIdx++) {
+          const enemy = list[eIdx];
+          const rig = enemy.rig;
+          const segs = enemy.segments;
+          const len = segs.length;
+          if (len === 0) continue;
+
+          ensureEnemySegmentPool(rig, len);
+          tempEnemyPositions.length = 0;
+          tempEnemyRadii.length = 0;
+
+          const p = enemy.moveProgress;
+          for (let i = 0; i < len; i++) {
+            const fromCell = segs[i];
+            const toCell = i === 0 ? enemy.nextCell : segs[i - 1];
+            const fx = (fromCell.x + 0.5) * CONFIG.CELL_SIZE - HALF_BOARD;
+            const fz = (fromCell.z + 0.5) * CONFIG.CELL_SIZE - HALF_BOARD;
+            const tx = (toCell.x + 0.5) * CONFIG.CELL_SIZE - HALF_BOARD;
+            const tz = (toCell.z + 0.5) * CONFIG.CELL_SIZE - HALF_BOARD;
+
+            const wave = Math.sin(game.elapsed * 8 + enemy.id * 1.7 - i * 0.65) * 0.035;
+            const pos = new THREE.Vector3(
+              lerp(fx, tx, p),
+              0.42 + wave,
+              lerp(fz, tz, p)
+            );
+            tempEnemyPositions.push(pos);
+            const t = len <= 1 ? 0 : i / (len - 1);
+            tempEnemyRadii.push(lerp(0.37, 0.2, Math.pow(t, 0.85)));
+          }
+
+          enemy.headWorldPos.copy(tempEnemyPositions[0]);
+          rig.headGroup.position.copy(tempEnemyPositions[0]);
+
+          const targetAng = Math.atan2(enemy.dir.x, enemy.dir.z);
+          enemy.smoothAngle = lerpAngle(enemy.smoothAngle, targetAng, 1 - Math.exp(-18 * Math.max(dt, 0.016)));
+          rig.headGroup.rotation.y = enemy.smoothAngle;
+
+          // Spawn-in & bite lunge scale feedback
+          let headScale = 1.0;
+          if (enemy.spawnPopTimer > 0) headScale = 1.0 + Math.sin(enemy.spawnPopTimer * Math.PI * 3) * 0.22;
+          else if (enemy.biteFlashTimer > 0) headScale = 1.24;
+          rig.headGroup.scale.setScalar(headScale);
+
+          // Flash white/amber on successful bite or deflect
+          if (enemy.biteFlashTimer > 0) {
+            rig.headMat.emissive.setHex(0xffffff);
+            rig.headMat.emissiveIntensity = 1.8;
+          } else if (enemy.state === 'warn') {
+            rig.headMat.emissive.setHex(0xffbe0b);
+            rig.headMat.emissiveIntensity = 1.0 + Math.sin(game.elapsed * 20) * 0.5;
+          } else if (enemy.state === 'recover') {
+            rig.headMat.emissive.setHex(enemy.personality.headColor);
+            rig.headMat.emissiveIntensity = 0.25;
+          } else {
+            rig.headMat.emissive.setHex(enemy.personality.headColor);
+            rig.headMat.emissiveIntensity = 0.78;
+          }
+
+          // Floating ID diamond & warning ring pulse
+          rig.marker.rotation.y = game.elapsed * 3.2 + enemy.id;
+          rig.marker.position.y = 1.05 + Math.sin(game.elapsed * 5 + enemy.id) * 0.1;
+          const isWarn = enemy.state === 'warn' && enemy.recoverTimer <= 0;
+          rig.markerMat.color.setHex(isWarn ? 0xffea00 : enemy.personality.headColor);
+          rig.marker.scale.setScalar(isWarn ? 1.35 + Math.sin(game.elapsed * 18) * 0.25 : 1.0);
+
+          rig.warnRingMat.color.setHex(isWarn ? 0xff2a55 : enemy.personality.headColor);
+          rig.warnRingMat.opacity = isWarn
+            ? 0.65 + Math.sin(game.elapsed * 18) * 0.3
+            : (enemy.state === 'chase' ? 0.35 : 0.14);
+          rig.warnRing.scale.setScalar(isWarn ? 1.15 + Math.sin(game.elapsed * 16) * 0.2 : 0.95);
+
+          // Update body spheres
+          for (let i = 0; i < rig.spheres.length; i++) {
+            const s = rig.spheres[i];
+            if (i < len) {
+              s.visible = true;
+              s.position.copy(tempEnemyPositions[i]);
+              s.scale.setScalar(tempEnemyRadii[i]);
+              const t = len <= 1 ? 0 : i / (len - 1);
+              tempEnemyColor.copy(rig.colorStart).lerp(rig.colorEnd, t);
+              s.material.color.copy(tempEnemyColor);
+              s.material.emissive.copy(tempEnemyColor).multiplyScalar(enemy.state === 'recover' ? 0.28 : 0.58);
+            } else {
+              s.visible = false;
+            }
+          }
+
+          // Update body bridges
+          for (let i = 0; i < rig.bridges.length; i++) {
+            const b = rig.bridges[i];
+            if (i < len - 1) {
+              const pA = tempEnemyPositions[i];
+              const pB = tempEnemyPositions[i + 1];
+              tempDiff.subVectors(pB, pA);
+              const dist = tempDiff.length();
+              if (dist > 0.001) {
+                b.visible = true;
+                tempMid.addVectors(pA, pB).multiplyScalar(0.5);
+                b.position.copy(tempMid);
+                b.quaternion.setFromUnitVectors(tempUp, tempDiff.normalize());
+                const rMid = (tempEnemyRadii[i] + tempEnemyRadii[i + 1]) * 0.48;
+                b.scale.set(rMid, dist, rMid);
+                const t = len <= 1 ? 0 : (i + 0.5) / (len - 1);
+                tempEnemyColor.copy(rig.colorStart).lerp(rig.colorEnd, t);
+                b.material.color.copy(tempEnemyColor);
+                b.material.emissive.copy(tempEnemyColor).multiplyScalar(enemy.state === 'recover' ? 0.22 : 0.48);
+              } else {
+                b.visible = false;
+              }
+            } else {
+              b.visible = false;
+            }
+          }
+        }
+      }
+
       function updateFoodAnimations() {
         if (foodGroup.visible) {
           foodGroup.position.y = 0.52 + Math.sin(game.elapsed * 3.8) * 0.12;
@@ -2840,6 +3990,15 @@
           const urgency = game.bonusTimer < 1.8 ? 0.85 + Math.sin(game.elapsed * 18) * 0.25 : 1.0;
           bonusGroup.scale.setScalar(urgency);
           bonusHalo.scale.setScalar(0.85 + 0.25 * (game.bonusTimer / CONFIG.BONUS_DURATION));
+        }
+
+        if (shieldGroup.visible) {
+          shieldGroup.position.y = 0.62 + Math.sin(game.elapsed * 4.0) * 0.15;
+          shieldCore.rotation.y = game.elapsed * 3.2;
+          shieldHalo.rotation.z = game.elapsed * 2.6;
+          shieldHalo2.rotation.x = game.elapsed * 2.2;
+          const pulse = game.shieldPickupTimer < 2.5 ? 0.85 + Math.sin(game.elapsed * 16) * 0.22 : 1.0;
+          shieldGroup.scale.setScalar(pulse);
         }
       }
 
@@ -3187,6 +4346,7 @@
         }
 
         updateSnakeVisuals(dt);
+        updateEnemyVisuals(dt);
         updateFoodAnimations();
         updateChristmasAnimations(dt);
         updateParticles(dt);
